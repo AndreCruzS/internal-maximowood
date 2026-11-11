@@ -6,6 +6,9 @@ export type PlaybookStep = { title: string; body: string; images?: string[] };
 
 export const PLAYBOOK_BUCKET = "playbooks";
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** Original documents a playbook was imported from (migration 0036). */
+export const PLAYBOOK_SOURCE_BUCKET = "playbook-sources";
+export const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
 
 export type Playbook = {
   id: string;

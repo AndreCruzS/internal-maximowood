@@ -10,6 +10,7 @@ import ToolLink from "@/components/ToolLink";
 import ResourceList, { type LinkRow } from "@/components/resources/ResourceList";
 import FaqList, { type Faq } from "@/components/help/FaqList";
 import PlaybookList from "@/components/playbooks/PlaybookList";
+import ImportDialog from "@/components/playbooks/ImportDialog";
 import type { Playbook } from "@/lib/playbooks";
 
 export type TeamMember = { personId: string; name: string; photo: string | null; titles: string[]; team: string | null };
@@ -57,6 +58,7 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
   const { t } = useI18n();
   const Icon = departmentById(id)!.icon;
   const [brand, setBrand] = useState<string>("all");
+  const [importing, setImporting] = useState(false);
   const forBrand = (company: string | null) => brand === "all" || !company || company === brand;
 
   // GMX Group tools are group-wide, so they show under every brand.
@@ -141,15 +143,22 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
         id="playbooks"
         title={t.department.playbooks}
         action={canEdit && (
-          <Link href={`/playbooks/new?dept=${id}`} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#009f67] px-4 text-sm font-bold text-white">
-            + {t.playbooks.newPlaybook}
-          </Link>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setImporting(true)} className="flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 text-sm font-bold text-gray-700 hover:border-[#009f67] hover:text-[#00704a]">
+              {t.playbooks.importDoc.button}
+            </button>
+            <Link href={`/playbooks/new?dept=${id}`} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#009f67] px-4 text-sm font-bold text-white">
+              + {t.playbooks.newPlaybook}
+            </Link>
+          </div>
         )}
       >
         <PlaybookList playbooks={books} peopleNames={peopleNames} canEdit={canEdit} department={id}>
           <ResourceList links={docs} owners={owners} department={id} compact />
         </PlaybookList>
       </Section>
+
+      {importing && <ImportDialog department={id} onClose={() => setImporting(false)} />}
 
       <Section id="faq" title={t.department.faq}>
         <FaqList faqs={faqs} department={id} />
