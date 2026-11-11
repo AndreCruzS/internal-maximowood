@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { getVercelOidcToken } from "@vercel/oidc";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -7,11 +8,21 @@ import { SECTION_KEYS, TEMPLATE_SPEC, type PlaybookTemplate } from "@/lib/playbo
 /**
  * Turn a document (PDF bytes) into a draft playbook: Claude reads it and fills in the intranet's template
  * (type, purpose, scope, roles, numbered steps, definitions…), keeping the original wording. Used by the
- * PDF upload and the Google Drive folder import. Needs ANTHROPIC_API_KEY.
+ * PDF upload and the Google Drive folder import.
+ *
+ * Calls Claude through Vercel AI Gateway (billed to the Vercel team; on Vercel it signs in with the
+ * deployment's OIDC token, so no key is needed; locally set AI_GATEWAY_API_KEY or run `vercel env pull`).
+ * If ANTHROPIC_API_KEY is set, it calls the Claude API directly instead.
  */
 
-export const MODEL = "claude-opus-5-5";
-export const importConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+const direct = () => Boolean(process.env.ANTHROPIC_API_KEY);
+export const importConfigured = () => direct() || Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
+
+async function claude(): Promise<{ client: Anthropic; model: string }> {
+  if (direct()) return { client: new Anthropic(), model: "claude-opus-5-5" };
+  const apiKey = process.env.AI_GATEWAY_API_KEY || (await getVercelOidcToken());
+  return { client: new Anthropic({ apiKey, baseURL: "https://ai-gateway.vercel.sh" }), model: "anthropic/claude-opus-5.5" };
+}
 
 const Draft = z.object({
   template: z.enum(["sop_detailed", "sop_simple", "policy"]).describe(
@@ -46,13 +57,11 @@ const SYSTEM = `You convert company documents (SOPs, policies, guides) into the 
 Keep the document's own wording and language; don't translate, summarise away details, or invent content. Fix only obvious formatting noise (page headers and footers, page numbers, broken line wraps, table-of-contents lines). Put each part of the document where it fits in the template; leave a field empty (or a list empty) when the document has nothing for it. Numbered or sequential instructions become steps; keep their order. Text that fits no field goes in the purpose.`;
 
 export async function extractPlaybook(pdf: Buffer, fileName: string): Promise<PlaybookDraft> {
-  const client = new Anthropic();
-  const stream = client.beta.messages.stream({
-    model: MODEL,
+  const { client, model } = await claude();
+  const stream = client.messages.stream({
+    model,
     max_tokens: 64000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: zodOutputFormat(Draft) },
+    output_config: { format: zodOutputFormat(Draft) },
     system: SYSTEM,
     messages: [{
       role: "user",

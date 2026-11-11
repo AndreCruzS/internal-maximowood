@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   const supabase = await getSupabaseServer();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   if (!supabase || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!importConfigured()) return NextResponse.json({ error: "Import isn't set up yet (ANTHROPIC_API_KEY is missing)." }, { status: 503 });
+  if (!importConfigured()) return NextResponse.json({ error: "Import isn't set up yet (AI Gateway isn't available here)." }, { status: 503 });
 
   const body = (await request.json().catch(() => ({}))) as { department?: string; path?: string; name?: string };
   const { department, path } = body;

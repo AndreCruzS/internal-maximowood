@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as { department?: string; fileId?: string };
   const g = await guard(body.department);
   if ("error" in g) return g.error;
-  if (!importConfigured()) return NextResponse.json({ error: "Import isn't set up yet (ANTHROPIC_API_KEY is missing)." }, { status: 503 });
+  if (!importConfigured()) return NextResponse.json({ error: "Import isn't set up yet (AI Gateway isn't available here)." }, { status: 503 });
   const department = body.department!;
   if (!body.fileId || !/^[\w-]{10,}$/.test(body.fileId)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
 
