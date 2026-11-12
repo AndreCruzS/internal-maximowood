@@ -140,7 +140,7 @@ export default function Portal({ name, events, home }: { name: string; isAdmin: 
       <ItSetupBanner count={home.itQueue} />
       <HandoverBanner due={home.handoverDue} />
       <ReceiptAskBanner count={home.receiptAsks} />
-      <PlaybookTodos todos={home.playbookTodos} />
+      <PlaybookTodos todos={home.playbookTodos} names={Object.fromEntries(home.people.map(p => [p.id, p.full_name]))} />
       <NextHoliday calendar={home.holidayCalendar} holidays={home.holidays} />
       {/* Portal onboarding is for new employees only (company onboarding comes later). */}
       {home.isNewEmployee && <OnboardingCard total={home.onboarding.items.length} done={doneItems} />}

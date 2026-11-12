@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, BadgeCheck, FileSpreadsheet, FileText, FileType, Film, Folder, Globe, Link2, Palette, Pencil, Plus, Presentation, Search, SquarePen, Trash2 } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, FileSpreadsheet, FileText, FileType, Film, Folder, Globe, Link2, Palette, Pencil, Plus, Presentation, Search, Send, SquarePen, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabase } from "@/lib/supabase/client";
 import { useI18n } from "@/components/I18nProvider";
 import { useMe } from "@/components/MeProvider";
 import StarButton from "@/components/StarButton";
+import AssignLinkDialog from "@/components/playbooks/AssignLinkDialog";
 import { COMPANIES, DEPARTMENTS, companyName, type CompanyId } from "@/lib/intranet";
 import { LOCALES, LOCALE_NAMES, fmt } from "@/lib/i18n/locale";
 import { deptName } from "@/lib/i18n/text";
@@ -93,8 +94,10 @@ function LinkForm({ link, defaultDept, onDone }: { link: Partial<LinkRow> | null
 }
 
 /** The official documents & links registry; filters, ⭐ shortcuts, and editing for admins / department leaders. */
-export default function ResourceList({ links, owners, department, compact }: {
+export default function ResourceList({ links, owners, department, compact, canAssign }: {
   links: LinkRow[];
+  /** The viewer is on this department's team (department pages): they can send its documents to people. */
+  canAssign?: boolean;
   owners: Record<string, string>;
   /** Fixed to one department (department pages); otherwise filterable. */
   department?: string;
@@ -108,6 +111,9 @@ export default function ResourceList({ links, owners, department, compact }: {
   const [kind, setKind] = useState("all");
   const [company, setCompany] = useState("all");
   const [editing, setEditing] = useState<Partial<LinkRow> | null | "new">(null);
+  const [assigning, setAssigning] = useState<LinkRow | null>(null);
+  // RLS has the final say (migration 0038): admins, leaders, HR and the document's department team.
+  const mayAssign = (l: LinkRow) => canAssign || me.isAdmin || me.role === "leader" || me.canManage(l.department_id);
 
   const list = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -199,6 +205,9 @@ export default function ResourceList({ links, owners, department, compact }: {
                 </a>
                 <span className="flex shrink-0 items-center gap-0.5">
                   <StarButton title={l.title} href={l.url} external />
+                  {mayAssign(l) && (
+                    <button type="button" onClick={() => setAssigning(l)} title={t.sop.assign} aria-label={t.sop.assign} className="rounded p-1 text-gray-300 hover:bg-gray-100 hover:text-[#00704a]"><Send className="h-4 w-4" /></button>
+                  )}
                   {manage && (
                     <>
                       <button type="button" onClick={() => reviewed(l)} title={t.resources.markReviewed} aria-label={t.resources.markReviewed} className="rounded p-1 text-gray-300 hover:bg-gray-100 hover:text-[#00704a]"><BadgeCheck className="h-4 w-4" /></button>
@@ -212,6 +221,7 @@ export default function ResourceList({ links, owners, department, compact }: {
           })}
         </ul>
       )}
+      {assigning && <AssignLinkDialog link={assigning} onClose={() => setAssigning(null)} />}
     </div>
   );
 }

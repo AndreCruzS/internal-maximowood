@@ -32,7 +32,12 @@ export const NEWS_FEED_COLUMNS = `${NEWS_COLUMNS}, priority`;
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-export type PlaybookTodo = { playbook_id: string; title: string; kind: string; due_on: string | null; note: string; since: string; reason: "assigned" | "reconfirm" };
+/** From my_playbook_todos(): open SOP and document assignments (0038 adds documents) and policies to reconfirm. */
+export type PlaybookTodo = {
+  playbook_id: string | null; title: string; kind: string; due_on: string | null; note: string; since: string;
+  reason: "assigned" | "document" | "reconfirm";
+  assignment_id?: string | null; link_id?: string | null; url?: string | null; assigned_by_person_id?: string | null;
+};
 
 /** Everything the home dashboard shows, in parallel. Missing tables (before 0007) just come back empty. */
 export async function loadHome(supabase: SupabaseClient, userId: string) {

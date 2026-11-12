@@ -13,6 +13,7 @@ const en = {
     choose: "Choose…", all: "All", couldntLoad: "Couldn't load: {error}", none: "None",
   },
   nav: {
+    assignedToMe: "Assigned to me",
     home: "Home", news: "News", calendar: "Calendar", people: "People", departments: "Departments", brands: "Brands",
     resources: "Resources", help: "Help & FAQ", onboarding: "Onboarding", admin: "Admin", myProfile: "My profile",
     openMenu: "Open menu", closeMenu: "Close menu", searchPlaceholder: "Search tools, people, departments and pages",
@@ -156,6 +157,7 @@ const en = {
     edit: "Edit holidays", addHoliday: "Add a holiday", name: "Name", day: "Date", kindLabel: "Office is", closedAllDay: "Closed all day", reduced: "Open reduced hours", opens: "Opens", closes: "Closes", deleteHoliday: "Delete", holidaySaved: "Holiday saved", holidayDeleted: "Holiday deleted", needName: "Give the holiday a name and date.", badHours: "Closing time must be after opening time.",
   },
   sop: {
+    publishToAssign: "Publish this first to send it to people.", markDone: "Mark done", openDoc: "Open", docDone: "Marked as done.", assignedToMe: "Assigned to me", nothingAssigned: "Nothing assigned to you right now.", fromName: "From {name}",
     templates: { blank: "Blank", sop_detailed: "SOP (detailed)", sop_simple: "SOP (simple)", policy: "Policy", video: "Video tutorial" },
     templateHints: { blank: "Free-form, as before", sop_detailed: "Purpose, scope, prerequisites, roles, procedure, escalation, control rules, completion, definitions", sop_simple: "Purpose, procedure and resources", policy: "Purpose and policy elements; everyone confirms they've read it", video: "Purpose, a video and resources" },
     chooseTemplate: "Start from a template", chooseHint: "Each template sets up the sections — you can add or remove them later.",
@@ -457,6 +459,7 @@ const en = {
   },
   shortcuts: { add: "Add to my shortcuts", remove: "Remove from my shortcuts" },
   profile: {
+    nameUpdated: "Name updated", nameFailed: "Couldn't update your name", yourName: "Your name", saveName: "Save name", addName: "Add your name", editName: "Edit name",
     title: "My Profile", subtitle: "Your account and how colleagues see you", adminSubtitle: "Manage who can sign in to the GMX Group Intranet",
     tabProfile: "My profile", tabAdmin: "Admin · Team logins", memberSince: "Member since", lastSignIn: "Last sign-in",
   },
@@ -1066,6 +1069,7 @@ const es: Dict = {
     choose: "Elegir…", all: "Todos", couldntLoad: "No se pudo cargar: {error}", none: "Ninguno",
   },
   nav: {
+    assignedToMe: "Asignado a mí",
     home: "Inicio", news: "Noticias", calendar: "Calendario", people: "Personas", departments: "Departamentos", brands: "Marcas",
     resources: "Recursos", help: "Ayuda y FAQ", onboarding: "Bienvenida", admin: "Admin", myProfile: "Mi perfil",
     openMenu: "Abrir menú", closeMenu: "Cerrar menú", searchPlaceholder: "Buscar herramientas, personas, departamentos y páginas",
@@ -1209,6 +1213,7 @@ const es: Dict = {
     edit: "Editar feriados", addHoliday: "Agregar feriado", name: "Nombre", day: "Fecha", kindLabel: "La oficina", closedAllDay: "Cierra todo el día", reduced: "Abre en horario reducido", opens: "Abre", closes: "Cierra", deleteHoliday: "Eliminar", holidaySaved: "Feriado guardado", holidayDeleted: "Feriado eliminado", needName: "Ponle nombre y fecha al feriado.", badHours: "La hora de cierre debe ser posterior a la de apertura.",
   },
   sop: {
+    publishToAssign: "Publícalo primero para enviarlo a otras personas.", markDone: "Marcar como hecho", openDoc: "Abrir", docDone: "Marcado como hecho.", assignedToMe: "Asignado a mí", nothingAssigned: "No tienes nada asignado ahora.", fromName: "De {name}",
     templates: { blank: "En blanco", sop_detailed: "SOP (detallado)", sop_simple: "SOP (simple)", policy: "Política", video: "Video tutorial" },
     templateHints: { blank: "Formato libre, como antes", sop_detailed: "Propósito, alcance, requisitos, roles, procedimiento, escalamiento, reglas de control, cierre, definiciones", sop_simple: "Propósito, procedimiento y recursos", policy: "Propósito y elementos de la política; todos confirman que la leyeron", video: "Propósito, un video y recursos" },
     chooseTemplate: "Empieza con una plantilla", chooseHint: "Cada plantilla prepara las secciones; puedes agregar o quitar después.",
@@ -1510,6 +1515,7 @@ const es: Dict = {
   },
   shortcuts: { add: "Agregar a mis accesos", remove: "Quitar de mis accesos" },
   profile: {
+    nameUpdated: "Nombre actualizado", nameFailed: "No se pudo actualizar tu nombre", yourName: "Tu nombre", saveName: "Guardar nombre", addName: "Agrega tu nombre", editName: "Editar nombre",
     title: "Mi Perfil", subtitle: "Tu cuenta y cómo te ven tus colegas", adminSubtitle: "Gestiona quién puede ingresar a la Intranet de GMX Group",
     tabProfile: "Mi perfil", tabAdmin: "Admin · Accesos del equipo", memberSince: "Miembro desde", lastSignIn: "Último ingreso",
   },
@@ -2117,6 +2123,7 @@ const pt: Dict = {
     choose: "Escolher…", all: "Todos", couldntLoad: "Não foi possível carregar: {error}", none: "Nenhum",
   },
   nav: {
+    assignedToMe: "Atribuído a mim",
     home: "Início", news: "Notícias", calendar: "Calendário", people: "Pessoas", departments: "Departamentos", brands: "Marcas",
     resources: "Recursos", help: "Ajuda e FAQ", onboarding: "Integração", admin: "Admin", myProfile: "Meu perfil",
     openMenu: "Abrir menu", closeMenu: "Fechar menu", searchPlaceholder: "Buscar ferramentas, pessoas, departamentos e páginas",
@@ -2260,6 +2267,7 @@ const pt: Dict = {
     edit: "Editar feriados", addHoliday: "Adicionar feriado", name: "Nome", day: "Data", kindLabel: "O escritório", closedAllDay: "Fecha o dia todo", reduced: "Abre em horário reduzido", opens: "Abre", closes: "Fecha", deleteHoliday: "Excluir", holidaySaved: "Feriado salvo", holidayDeleted: "Feriado excluído", needName: "Dê nome e data ao feriado.", badHours: "O horário de fechamento deve ser depois da abertura.",
   },
   sop: {
+    publishToAssign: "Publique primeiro para enviar para as pessoas.", markDone: "Marcar como feito", openDoc: "Abrir", docDone: "Marcado como feito.", assignedToMe: "Atribuído a mim", nothingAssigned: "Nada atribuído a você agora.", fromName: "De {name}",
     templates: { blank: "Em branco", sop_detailed: "SOP (detalhado)", sop_simple: "SOP (simples)", policy: "Política", video: "Vídeo tutorial" },
     templateHints: { blank: "Formato livre, como antes", sop_detailed: "Propósito, escopo, pré-requisitos, papéis, procedimento, escalonamento, regras de controle, conclusão, definições", sop_simple: "Propósito, procedimento e recursos", policy: "Propósito e elementos da política; todos confirmam que leram", video: "Propósito, um vídeo e recursos" },
     chooseTemplate: "Comece com um modelo", chooseHint: "Cada modelo prepara as seções; você pode adicionar ou remover depois.",
@@ -2561,6 +2569,7 @@ const pt: Dict = {
   },
   shortcuts: { add: "Adicionar aos meus atalhos", remove: "Remover dos meus atalhos" },
   profile: {
+    nameUpdated: "Nome atualizado", nameFailed: "Não foi possível atualizar seu nome", yourName: "Seu nome", saveName: "Salvar nome", addName: "Adicione seu nome", editName: "Editar nome",
     title: "Meu Perfil", subtitle: "Sua conta e como os colegas te veem", adminSubtitle: "Gerencie quem pode entrar na Intranet da GMX Group",
     tabProfile: "Meu perfil", tabAdmin: "Admin · Acessos da equipe", memberSince: "Membro desde", lastSignIn: "Último acesso",
   },

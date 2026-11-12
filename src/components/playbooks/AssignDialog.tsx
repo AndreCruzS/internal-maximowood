@@ -9,15 +9,17 @@ import { useI18n } from "@/components/I18nProvider";
 import { DEPARTMENTS } from "@/lib/intranet";
 import { deptName } from "@/lib/i18n/text";
 import { plural } from "@/lib/i18n/dictionaries";
-import type { Playbook } from "@/lib/playbooks";
 import { localYmd } from "@/components/playbooks/Quality";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const plusDays = (n: number) => localYmd(new Date(Date.now() + n * 86_400_000));
 
+/** What's being sent: an SOP/policy page, or a document from the Documents list (migration 0038). */
+export type AssignItem = { kind: "playbook" | "link"; id: string; title: string };
+
 /** "Assign to read": pick people (or a whole department), an optional due date and a note. */
-export default function AssignDialog({ playbook, people, departments, alreadyOpen, myPersonId, onClose }: {
-  playbook: Pick<Playbook, "id" | "title">;
+export default function AssignDialog({ item, people, departments, alreadyOpen, myPersonId, onClose }: {
+  item: AssignItem;
   people: { id: string; full_name: string }[];
   departments: Record<string, string[]>;
   /** People who already have it open (skipped). */
@@ -61,7 +63,7 @@ export default function AssignDialog({ playbook, people, departments, alreadyOpe
     if (!supabase || !toSend.length) return;
     setBusy(true);
     const { error } = await supabase.from("playbook_assignments").insert(
-      toSend.map(person_id => ({ playbook_id: playbook.id, person_id, assigned_by_person_id: myPersonId, due_on: dueOn, note: withNote ? note.trim() : "" })),
+      toSend.map(person_id => ({ ...(item.kind === "playbook" ? { playbook_id: item.id } : { link_id: item.id }), person_id, assigned_by_person_id: myPersonId, due_on: dueOn, note: withNote ? note.trim() : "" })),
     );
     setBusy(false);
     if (error) return toast.error(error.message);
@@ -77,7 +79,7 @@ export default function AssignDialog({ playbook, people, departments, alreadyOpe
         <div className="flex items-start justify-between gap-3 border-b border-gray-200 p-5">
           <div className="min-w-0">
             <h2 id="assign-title" className="text-xl font-black text-gray-900">{s.assignTitle}</h2>
-            <p className="mt-0.5 truncate text-sm text-gray-500">{playbook.title}</p>
+            <p className="mt-0.5 truncate text-sm text-gray-500">{item.title}</p>
           </div>
           <button type="button" onClick={onClose} aria-label={t.common.cancel} className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100"><X className="h-5 w-5" /></button>
         </div>

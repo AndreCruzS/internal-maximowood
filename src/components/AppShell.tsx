@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BadgeCheck, CalendarDays, ChevronDown, FolderOpen, Globe, GraduationCap, Home, LifeBuoy, ListChecks, LogOut, Menu, Newspaper,
+  BadgeCheck, CalendarDays, ClipboardCheck, ChevronDown, FolderOpen, Globe, GraduationCap, Home, LifeBuoy, ListChecks, LogOut, Menu, Newspaper,
   ShieldCheck, UserCircle, Users, X,
 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
@@ -150,6 +150,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       ))}
 
       <div className="mt-3" />
+      <NavItem href="/profile#assigned" icon={<ClipboardCheck className="h-4 w-4" />} label={t.nav.assignedToMe} active={false} onNavigate={close} />
       {nav("/resources", FolderOpen, t.nav.resources)}
       {nav("/help", LifeBuoy, t.nav.help)}
       {nav("/onboarding", ListChecks, t.nav.onboarding)}

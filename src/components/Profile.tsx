@@ -20,6 +20,8 @@ import type { Person } from "@/components/PeopleView";
 import { useI18n } from "@/components/I18nProvider";
 import { sendJson } from "@/lib/api";
 import HubSpotAdmin from "@/components/hubspot/HubSpotAdmin";
+import { PlaybookTodos } from "@/components/home/HomeBanners";
+import type { PlaybookTodo } from "@/server/intranet";
 
 const GREEN = "#009f67"; // GMX Forest Green
 const DARK = "#1A1A1A";
@@ -57,11 +59,11 @@ function AccountCard({ account }: { account: ProfileAccount }) {
     setSaving(true);
     try {
       await sendJson("/api/profile", "PATCH", { name });
-      toast.success("Name updated");
+      toast.success(t.profile.nameUpdated);
       setEditing(false);
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't update your name");
+      toast.error(err instanceof Error ? err.message : t.profile.nameFailed);
     } finally {
       setSaving(false);
     }
@@ -84,7 +86,7 @@ function AccountCard({ account }: { account: ProfileAccount }) {
                 autoFocus
                 value={name}
                 onChange={e => setName(e.target.value)}
-                placeholder="Your name"
+                placeholder={t.profile.yourName}
                 maxLength={120}
                 disabled={saving}
                 className="max-w-xs"
@@ -94,7 +96,7 @@ function AccountCard({ account }: { account: ProfileAccount }) {
                 disabled={saving}
                 className="h-9 px-3 rounded-md text-sm font-bold text-white disabled:opacity-50"
                 style={{ background: GREEN }}
-                aria-label="Save name"
+                aria-label={t.profile.saveName}
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               </button>
@@ -105,19 +107,19 @@ function AccountCard({ account }: { account: ProfileAccount }) {
                   setEditing(false);
                 }}
                 className="h-9 px-2 rounded-md text-gray-500 hover:bg-gray-100"
-                aria-label="Cancel"
+                aria-label={t.common.cancel}
               >
                 <X className="w-4 h-4" />
               </button>
             </form>
           ) : (
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-black text-gray-900 truncate">{account.name || "Add your name"}</h2>
+              <h2 className="text-lg font-black text-gray-900 truncate">{account.name || t.profile.addName}</h2>
               <button
                 type="button"
                 onClick={() => setEditing(true)}
                 className="text-gray-400 hover:text-gray-700"
-                aria-label="Edit name"
+                aria-label={t.profile.editName}
               >
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -152,8 +154,11 @@ function AccountCard({ account }: { account: ProfileAccount }) {
 // ── Quotes ───────────────────────────────────────────────────────────────────
 export type ProfileTab = "profile" | "admin";
 
-export default function Profile({ account, initialTab, person, department }: {
+export default function Profile({ account, initialTab, person, department, todos, names }: {
   account: ProfileAccount;
+  /** Assigned to me (SOPs, policies, documents) and policies to confirm again. */
+  todos: PlaybookTodo[];
+  names: Record<string, string>;
   initialTab: ProfileTab;
   person: (MyPerson & Person) | null;
   department: string | null;
@@ -215,6 +220,7 @@ export default function Profile({ account, initialTab, person, department }: {
         </>
       ) : (
         <>
+          <div id="assigned"><PlaybookTodos todos={todos} names={names} showEmpty /></div>
           {person && <ProfileEditor person={person} department={department} />}
           <AboutMeCard person={person} />
           <AccountCard account={account} />

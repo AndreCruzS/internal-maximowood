@@ -122,11 +122,15 @@ export default function PlaybookDetail({ playbook: p, names, ackCount, myAck, ca
           </div>
           <div className="flex flex-wrap gap-2">
             {canEdit && <QualityChip p={p} />}
-            {canAssign && p.status === "published" && (
+            {canAssign && (p.status === "published" ? (
               <button type="button" onClick={() => setAssigning(true)} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#009f67] px-3 text-sm font-bold text-white hover:bg-[#00704a]">
                 <Send className="h-4 w-4" /> {s.assign}
               </button>
-            )}
+            ) : (
+              <span title={s.publishToAssign} className="flex h-9 cursor-not-allowed items-center gap-1.5 rounded-lg bg-gray-100 px-3 text-sm font-bold text-gray-400">
+                <Send className="h-4 w-4" /> {s.assign}
+              </span>
+            ))}
             {canEdit && (
               <>
                 <Link href={`/playbooks/${p.id}/history`} className="flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-bold text-gray-700 hover:bg-gray-50">
@@ -142,6 +146,7 @@ export default function PlaybookDetail({ playbook: p, names, ackCount, myAck, ca
             )}
           </div>
         </div>
+        {canAssign && p.status === "draft" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">{s.publishToAssign}</p>}
         <h1 className="mt-3 text-2xl font-black text-gray-900">{p.title}</h1>
         {p.summary && <p className="mt-1 text-gray-600">{p.summary}</p>}
         <p className="mt-3 text-xs text-gray-400">
@@ -207,7 +212,7 @@ export default function PlaybookDetail({ playbook: p, names, ackCount, myAck, ca
 
       {assigning && (
         <AssignDialog
-          playbook={p}
+          item={{ kind: "playbook", id: p.id, title: p.title }}
           people={people}
           departments={departments}
           alreadyOpen={open.map(a => a.person_id)}

@@ -154,7 +154,7 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
         )}
       >
         <PlaybookList playbooks={books} peopleNames={peopleNames} canEdit={canEdit} department={id}>
-          <ResourceList links={docs} owners={owners} department={id} compact />
+          <ResourceList links={docs} owners={owners} department={id} compact canAssign={canEdit} />
         </PlaybookList>
       </Section>
 
