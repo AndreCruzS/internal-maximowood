@@ -12,6 +12,11 @@ const API = "https://www.googleapis.com/drive/v3";
 const FOLDER = "application/vnd.google-apps.folder";
 const GOOGLE_DOC = "application/vnd.google-apps.document";
 const PDF = "application/pdf";
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const IMAGES = ["image/png", "image/jpeg", "image/webp"];
+/** Downloaded as they are (Google Docs are exported to PDF). */
+const DIRECT = [PDF, DOCX, ...IMAGES];
+const MAX_BYTES = 30 * 1024 * 1024;
 
 export const driveConfigured = () => Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL && process.env.GOOGLE_SERVICE_ACCOUNT_KEY);
 export const driveAccountEmail = () => process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? null;
@@ -66,7 +71,7 @@ export type DriveFile = {
   path: string;
   url: string;
   modifiedTime: string;
-  /** Google Docs and PDFs can be imported; other types are listed but skipped. */
+  /** Google Docs, PDFs, Word (.docx) and images can be imported; other types are listed but skipped. */
   importable: boolean;
 };
 
@@ -95,7 +100,7 @@ export async function listFolder(folderId: string, depth = 3): Promise<{ name: s
           if (level < depth) await walk(fid, path ? `${path} / ${f.name}` : f.name, level + 1);
           continue;
         }
-        files.push({ id: fid, name: f.name, mimeType: type, path, url: f.webViewLink, modifiedTime: f.modifiedTime, importable: type === GOOGLE_DOC || type === PDF });
+        files.push({ id: fid, name: f.name, mimeType: type, path, url: f.webViewLink, modifiedTime: f.modifiedTime, importable: type === GOOGLE_DOC || DIRECT.includes(type) });
       }
       pageToken = j.nextPageToken;
     } while (pageToken);
@@ -105,12 +110,14 @@ export async function listFolder(folderId: string, depth = 3): Promise<{ name: s
   return { name: meta.name, files };
 }
 
-/** A Google Doc (exported) or PDF file as PDF bytes, with its name and link. */
-export async function fileAsPdf(fileId: string): Promise<{ pdf: Buffer; name: string; url: string }> {
-  const meta = (await (await drive(`/files/${fileId}`, { fields: "id, name, mimeType, webViewLink" })).json()) as RawFile;
+/** A file's bytes for import: Google Docs exported as PDF; PDFs, Word files and images as they are. */
+export async function fileForImport(fileId: string): Promise<{ bytes: Buffer; mediaType: string; name: string; url: string }> {
+  const meta = (await (await drive(`/files/${fileId}`, { fields: "id, name, mimeType, webViewLink, size" })).json()) as RawFile & { size?: string };
+  if (meta.size && Number(meta.size) > MAX_BYTES) throw new Error(`"${meta.name}" is over 30 MB.`);
   let res: Response;
-  if (meta.mimeType === GOOGLE_DOC) res = await drive(`/files/${fileId}/export`, { mimeType: PDF });
-  else if (meta.mimeType === PDF) res = await drive(`/files/${fileId}`, { alt: "media" });
-  else throw new Error(`"${meta.name}" isn't a Google Doc or PDF.`);
-  return { pdf: Buffer.from(await res.arrayBuffer()), name: meta.name, url: meta.webViewLink };
+  let mediaType = meta.mimeType;
+  if (meta.mimeType === GOOGLE_DOC) { res = await drive(`/files/${fileId}/export`, { mimeType: PDF }); mediaType = PDF; }
+  else if (DIRECT.includes(meta.mimeType)) res = await drive(`/files/${fileId}`, { alt: "media" });
+  else throw new Error(`"${meta.name}" isn't a Google Doc, PDF, Word file or image.`);
+  return { bytes: Buffer.from(await res.arrayBuffer()), mediaType, name: meta.name, url: meta.webViewLink };
 }

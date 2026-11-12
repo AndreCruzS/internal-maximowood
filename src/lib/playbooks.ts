@@ -9,6 +9,14 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** Original documents a playbook was imported from (migration 0036). */
 export const PLAYBOOK_SOURCE_BUCKET = "playbook-sources";
 export const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
+/** Images are sent to Claude as-is, which takes up to 5 MB each. */
+export const MAX_IMPORT_IMAGE_BYTES = 5 * 1024 * 1024;
+export const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+/** File types the playbook import reads, by extension (migration 0037 allows them in the bucket). */
+export const IMPORT_TYPES: Record<string, string> = {
+  pdf: "application/pdf", docx: DOCX_TYPE, png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
+};
+export const importExt = (name: string) => name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
 
 export type Playbook = {
   id: string;

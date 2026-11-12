@@ -3,7 +3,7 @@ import { getSupabaseServer } from "@/lib/supabase/server";
 import { isAdminUser } from "@/lib/admin";
 import { departmentById } from "@/lib/intranet";
 import { canEditDepartment } from "@/server/playbooks";
-import { DriveError, driveAccountEmail, driveConfigured, fileAsPdf, folderIdFromUrl, listFolder } from "@/server/googleDrive";
+import { DriveError, driveAccountEmail, driveConfigured, fileForImport, folderIdFromUrl, listFolder } from "@/server/googleDrive";
 import { draftRow, extractPlaybook, importConfigured, saveDraft } from "@/server/playbookImport";
 
 export const dynamic = "force-dynamic";
@@ -59,8 +59,8 @@ export async function POST(request: NextRequest) {
   if (existing) return NextResponse.json({ id: (existing as { id: string }).id, already: true });
 
   try {
-    const file = await fileAsPdf(body.fileId);
-    const draft = await extractPlaybook(file.pdf, file.name);
+    const file = await fileForImport(body.fileId);
+    const draft = await extractPlaybook(file);
     const { data: personId } = await g.supabase.rpc("my_person_id");
     const id = await saveDraft(g.supabase, draftRow(draft, {
       department, userId: g.user.id, personId: (personId as string | null) ?? null,

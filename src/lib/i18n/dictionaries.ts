@@ -69,11 +69,11 @@ const en = {
   playbooks: {
     importDoc: {
       button: "Import", title: "Import documents", intro: "Claude reads the document and fills in the playbook template. Each one is saved as a draft for you to review and publish.",
-      pdfTab: "PDF file", driveTab: "Google Drive folder", choosePdf: "Choose a PDF", pdfHint: "Up to 30 MB.", notPdf: "That isn't a PDF.", tooBig: "The file is over 30 MB.",
+      pdfTab: "File", driveTab: "Google Drive folder", choosePdf: "Choose a file", pdfHint: "PDF, Word (.docx) or image (PNG, JPG). Up to 30 MB; images up to 5 MB.", notPdf: "Only PDF, Word (.docx) and image (PNG, JPG, WebP) files.", tooBig: "The file is over 30 MB.", imageTooBig: "Images can be up to 5 MB.",
       reading: "Reading {name}… this can take a minute.", failed: "Import failed: {error}",
       folderLink: "Folder link", folderHint: "Paste a Drive folder link. Subfolders are included.", list: "List files",
       shareWith: "Share the folder with {email} (Viewer), then try again.", notConnected: "Google Drive isn't connected yet. Ask IT to set up the intranet's Google account.",
-      selectAll: "Select all", imported: "Imported", open: "Open", notSupported: "Only Google Docs and PDFs", noFiles: "No files in this folder.",
+      selectAll: "Select all", imported: "Imported", open: "Open", notSupported: "Not a Doc, PDF, Word file or image", noFiles: "No files in this folder.",
       importN: "Import {n}", importing: "Importing {i} of {n}: {name}", finished: "{n} drafts created. Review and publish them in Playbooks.",
     },
     kinds: { sop: "SOP", policy: "Policy", rule: "Rule", checklist: "Checklist", guide: "Guide" },
@@ -1122,11 +1122,11 @@ const es: Dict = {
   playbooks: {
     importDoc: {
       button: "Importar", title: "Importar documentos", intro: "Claude lee el documento y completa la plantilla del playbook. Cada uno se guarda como borrador para que lo revises y publiques.",
-      pdfTab: "Archivo PDF", driveTab: "Carpeta de Google Drive", choosePdf: "Elegir un PDF", pdfHint: "Hasta 30 MB.", notPdf: "No es un PDF.", tooBig: "El archivo supera los 30 MB.",
+      pdfTab: "Archivo", driveTab: "Carpeta de Google Drive", choosePdf: "Elegir un archivo", pdfHint: "PDF, Word (.docx) o imagen (PNG, JPG). Hasta 30 MB; imágenes hasta 5 MB.", notPdf: "Solo archivos PDF, Word (.docx) e imágenes (PNG, JPG, WebP).", tooBig: "El archivo supera los 30 MB.", imageTooBig: "Las imágenes pueden tener hasta 5 MB.",
       reading: "Leyendo {name}… puede tardar un minuto.", failed: "Falló la importación: {error}",
       folderLink: "Enlace de la carpeta", folderHint: "Pega el enlace de una carpeta de Drive. Incluye las subcarpetas.", list: "Ver archivos",
       shareWith: "Comparte la carpeta con {email} (Lector) y vuelve a intentarlo.", notConnected: "Google Drive aún no está conectado. Pide a TI que configure la cuenta de Google de la intranet.",
-      selectAll: "Seleccionar todo", imported: "Importado", open: "Abrir", notSupported: "Solo Google Docs y PDF", noFiles: "No hay archivos en esta carpeta.",
+      selectAll: "Seleccionar todo", imported: "Importado", open: "Abrir", notSupported: "No es Doc, PDF, Word ni imagen", noFiles: "No hay archivos en esta carpeta.",
       importN: "Importar {n}", importing: "Importando {i} de {n}: {name}", finished: "{n} borradores creados. Revísalos y publícalos en Playbooks.",
     },
     kinds: { sop: "SOP", policy: "Política", rule: "Regla", checklist: "Checklist", guide: "Guía" },
@@ -2173,11 +2173,11 @@ const pt: Dict = {
   playbooks: {
     importDoc: {
       button: "Importar", title: "Importar documentos", intro: "O Claude lê o documento e preenche o modelo do playbook. Cada um é salvo como rascunho para você revisar e publicar.",
-      pdfTab: "Arquivo PDF", driveTab: "Pasta do Google Drive", choosePdf: "Escolher um PDF", pdfHint: "Até 30 MB.", notPdf: "Não é um PDF.", tooBig: "O arquivo passa de 30 MB.",
+      pdfTab: "Arquivo", driveTab: "Pasta do Google Drive", choosePdf: "Escolher um arquivo", pdfHint: "PDF, Word (.docx) ou imagem (PNG, JPG). Até 30 MB; imagens até 5 MB.", notPdf: "Só arquivos PDF, Word (.docx) e imagens (PNG, JPG, WebP).", tooBig: "O arquivo passa de 30 MB.", imageTooBig: "As imagens podem ter até 5 MB.",
       reading: "Lendo {name}… pode levar um minuto.", failed: "A importação falhou: {error}",
       folderLink: "Link da pasta", folderHint: "Cole o link de uma pasta do Drive. As subpastas são incluídas.", list: "Ver arquivos",
       shareWith: "Compartilhe a pasta com {email} (Leitor) e tente de novo.", notConnected: "O Google Drive ainda não está conectado. Peça à TI para configurar a conta Google da intranet.",
-      selectAll: "Selecionar tudo", imported: "Importado", open: "Abrir", notSupported: "Só Google Docs e PDFs", noFiles: "Nenhum arquivo nesta pasta.",
+      selectAll: "Selecionar tudo", imported: "Importado", open: "Abrir", notSupported: "Não é Doc, PDF, Word nem imagem", noFiles: "Nenhum arquivo nesta pasta.",
       importN: "Importar {n}", importing: "Importando {i} de {n}: {name}", finished: "{n} rascunhos criados. Revise e publique em Playbooks.",
     },
     kinds: { sop: "SOP", policy: "Política", rule: "Regra", checklist: "Checklist", guide: "Guia" },

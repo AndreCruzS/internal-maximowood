@@ -1,12 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getVercelOidcToken } from "@vercel/oidc";
+import mammoth from "mammoth";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SECTION_KEYS, TEMPLATE_SPEC, type PlaybookTemplate } from "@/lib/playbooks";
+import { DOCX_TYPE, SECTION_KEYS, TEMPLATE_SPEC, type PlaybookTemplate } from "@/lib/playbooks";
 
 /**
- * Turn a document (PDF bytes) into a draft playbook: Claude reads it and fills in the intranet's template
+ * Turn a document (PDF, Word .docx, or an image such as a PNG screenshot) into a draft playbook: Claude reads it and fills in the intranet's template
  * (type, purpose, scope, roles, numbered steps, definitions…), keeping the original wording. Used by the
  * PDF upload and the Google Drive folder import.
  *
@@ -54,9 +55,29 @@ export type PlaybookDraft = z.infer<typeof Draft>;
 
 const SYSTEM = `You convert company documents (SOPs, policies, guides) into the GMX Group intranet's playbook template.
 
-Keep the document's own wording and language; don't translate, summarise away details, or invent content. Fix only obvious formatting noise (page headers and footers, page numbers, broken line wraps, table-of-contents lines). Put each part of the document where it fits in the template; leave a field empty (or a list empty) when the document has nothing for it. Numbered or sequential instructions become steps; keep their order. Text that fits no field goes in the purpose.`;
+Keep the document's own wording and language; don't translate, summarise away details, or invent content. Fix only obvious formatting noise (page headers and footers, page numbers, broken line wraps, table-of-contents lines). Put each part of the document where it fits in the template; leave a field empty (or a list empty) when the document has nothing for it. Numbered or sequential instructions become steps; keep their order. Text that fits no field goes in the purpose. Word files arrive as HTML: read its structure, but write plain text. For a screenshot or photo, transcribe the procedure it shows.`;
 
-export async function extractPlaybook(pdf: Buffer, fileName: string): Promise<PlaybookDraft> {
+export type ImportFile = { bytes: Buffer; mediaType: string; name: string };
+
+/** The file as a Claude content block: PDFs and images as they are, Word files as HTML text (headings, lists and tables kept). */
+async function fileBlock(f: ImportFile): Promise<Anthropic.ContentBlockParam> {
+  if (f.mediaType === "application/pdf") {
+    return { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.bytes.toString("base64") }, title: f.name };
+  }
+  if (f.mediaType === "image/png" || f.mediaType === "image/jpeg" || f.mediaType === "image/webp" || f.mediaType === "image/gif") {
+    return { type: "image", source: { type: "base64", media_type: f.mediaType, data: f.bytes.toString("base64") } };
+  }
+  if (f.mediaType === DOCX_TYPE) {
+    const { value } = await mammoth.convertToHtml({ buffer: f.bytes }, {
+      convertImage: mammoth.images.imgElement(async () => ({ src: "", alt: "[image]" })),
+    });
+    if (!value.replace(/<[^>]+>/g, "").trim()) throw new Error("The Word file has no text.");
+    return { type: "document", source: { type: "text", media_type: "text/plain", data: value }, title: f.name };
+  }
+  throw new Error("Only PDF, Word (.docx) and image files can be imported.");
+}
+
+export async function extractPlaybook(file: ImportFile): Promise<PlaybookDraft> {
   const { client, model } = await claude();
   const stream = client.messages.stream({
     model,
@@ -66,8 +87,8 @@ export async function extractPlaybook(pdf: Buffer, fileName: string): Promise<Pl
     messages: [{
       role: "user",
       content: [
-        { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.toString("base64") }, title: fileName },
-        { type: "text", text: `Convert "${fileName}" into a playbook.` },
+        await fileBlock(file),
+        { type: "text", text: `Convert "${file.name}" into a playbook.` },
       ],
     }],
   });
@@ -83,7 +104,7 @@ const isUrl = (u: string) => /^https?:\/\//i.test(u);
 /** The playbooks row for a draft (status "draft"; the team reviews and publishes it in the editor). */
 export function draftRow(d: PlaybookDraft, ctx: {
   department: string; userId: string; personId: string | null;
-  source: { kind: "pdf" | "drive"; ref: string; name: string; url?: string | null };
+  source: { kind: "upload" | "drive"; ref: string; name: string; url?: string | null };
 }) {
   const template: PlaybookTemplate = d.template;
   const sections = { scope: d.scope, prerequisites: d.prerequisites, escalation: d.escalation, controls: d.controls, completion: d.completion };

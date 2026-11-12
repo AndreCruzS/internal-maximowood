@@ -8,13 +8,13 @@ import { toast } from "sonner";
 import { getSupabase } from "@/lib/supabase/client";
 import { useI18n } from "@/components/I18nProvider";
 import { fmt } from "@/lib/i18n/locale";
-import { MAX_SOURCE_BYTES, PLAYBOOK_SOURCE_BUCKET } from "@/lib/playbooks";
+import { IMPORT_TYPES, MAX_IMPORT_IMAGE_BYTES, MAX_SOURCE_BYTES, PLAYBOOK_SOURCE_BUCKET, importExt } from "@/lib/playbooks";
 
 type DriveFile = { id: string; name: string; path: string; url: string; importable: boolean; playbookId: string | null };
 
 const field = "h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#009f67]";
 
-/** Import a PDF, or documents from a shared Google Drive folder, as draft playbooks (see /api/playbooks/import). */
+/** Import a file (PDF, Word, image), or documents from a shared Google Drive folder, as draft playbooks (see /api/playbooks/import). */
 export default function ImportDialog({ department, onClose }: { department: string; onClose: () => void }) {
   const { t } = useI18n();
   const s = t.playbooks.importDoc;
@@ -35,14 +35,17 @@ export default function ImportDialog({ department, onClose }: { department: stri
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, busy]);
 
-  const importPdf = async (file: File) => {
-    if (file.type !== "application/pdf") return toast.error(s.notPdf);
+  const importFile = async (file: File) => {
+    const ext = importExt(file.name);
+    const type = IMPORT_TYPES[ext];
+    if (!type) return toast.error(s.notPdf);
     if (file.size > MAX_SOURCE_BYTES) return toast.error(s.tooBig);
+    if (type.startsWith("image/") && file.size > MAX_IMPORT_IMAGE_BYTES) return toast.error(s.imageTooBig);
     const supabase = getSupabase();
     if (!supabase) return;
     setBusy(fmt(s.reading, { name: file.name }));
-    const path = `${department}/${crypto.randomUUID()}.pdf`;
-    const up = await supabase.storage.from(PLAYBOOK_SOURCE_BUCKET).upload(path, file, { contentType: "application/pdf" });
+    const path = `${department}/${crypto.randomUUID()}.${ext}`;
+    const up = await supabase.storage.from(PLAYBOOK_SOURCE_BUCKET).upload(path, file, { contentType: type });
     if (up.error) { setBusy(null); return toast.error(fmt(s.failed, { error: up.error.message })); }
     const res = await fetch("/api/playbooks/import", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -111,8 +114,8 @@ export default function ImportDialog({ department, onClose }: { department: stri
 
           {tab === "pdf" ? (
             <div>
-              <input ref={fileInput} type="file" accept="application/pdf" className="hidden"
-                onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importPdf(f); }} />
+              <input ref={fileInput} type="file" accept={Object.keys(IMPORT_TYPES).map(x => `.${x}`).join(",")} className="hidden"
+                onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
               <button type="button" onClick={() => fileInput.current?.click()} disabled={!!busy}
                 className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-gray-300 px-4 py-8 text-sm font-bold text-gray-600 hover:border-[#009f67] hover:text-[#00704a] disabled:opacity-60">
                 <Upload className="h-6 w-6" /> {s.choosePdf}
