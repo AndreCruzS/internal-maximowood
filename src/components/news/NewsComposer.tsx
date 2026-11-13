@@ -26,8 +26,8 @@ export default function NewsComposer({ self, team }: { self: FeedPerson | null; 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [withLink, setWithLink] = useState(false);
-  const departments = me.isAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
-  const startDept = me.isAdmin ? (team && team !== COMPANY_WIDE ? team : "") : me.departmentId ?? "";
+  const departments = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
+  const startDept = me.contentAdmin ? (team && team !== COMPANY_WIDE ? team : "") : me.departmentId ?? "";
   const [d, setD] = useState({ title: "", body: "", image_url: "", link_url: "", department_id: startDept, priority: "update" as Priority });
   const set = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const first = (self?.name ?? me.name).split(/\s+/)[0];
@@ -45,7 +45,7 @@ export default function NewsComposer({ self, team }: { self: FeedPerson | null; 
       image_url: d.image_url || null,
       link_url: d.link_url.trim() || null,
       company_id: null,
-      department_id: d.department_id || (me.isAdmin ? null : me.departmentId),
+      department_id: d.department_id || (me.contentAdmin ? null : me.departmentId),
       priority: d.priority,
       language: locale,
     }, { authorId: me.userId });
@@ -80,7 +80,7 @@ export default function NewsComposer({ self, team }: { self: FeedPerson | null; 
             {t.news.postTo}
             <select value={d.department_id} onChange={e => set({ department_id: e.target.value })} aria-label={t.news.postTo}
               className="rounded-md border border-gray-200 bg-white px-1.5 py-0.5 text-xs font-bold text-gray-800">
-              {me.isAdmin && <option value="">{t.news.companyWide}</option>}
+              {me.contentAdmin && <option value="">{t.news.companyWide}</option>}
               {departments.map(x => <option key={x.id} value={x.id}>{deptName(t, x.id)}</option>)}
             </select>
           </label>

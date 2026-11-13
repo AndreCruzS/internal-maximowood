@@ -21,13 +21,13 @@ function FaqForm({ faq, department, onDone }: { faq: Partial<Faq> | null; depart
   const router = useRouter();
   const [d, setD] = useState({
     question: faq?.question ?? "", answer: faq?.answer ?? "", language: faq?.language ?? locale,
-    department_id: faq?.department_id ?? department ?? (me.isAdmin ? "" : me.departmentId ?? ""),
+    department_id: faq?.department_id ?? department ?? (me.contentAdmin ? "" : me.departmentId ?? ""),
   });
-  const depts = me.isAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
+  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
   const save = async () => {
     const supabase = getSupabase();
     if (!supabase || !d.question.trim()) return;
-    const row = { question: d.question.trim(), answer: d.answer.trim(), language: d.language || null, department_id: d.department_id || (me.isAdmin ? null : me.departmentId) };
+    const row = { question: d.question.trim(), answer: d.answer.trim(), language: d.language || null, department_id: d.department_id || (me.contentAdmin ? null : me.departmentId) };
     const { error } = faq?.id ? await supabase.from("faqs").update(row).eq("id", faq.id) : await supabase.from("faqs").insert(row);
     if (error) return toast.error(error.message);
     toast.success(t.common.saved);
@@ -41,7 +41,7 @@ function FaqForm({ faq, department, onDone }: { faq: Partial<Faq> | null; depart
       <div className="flex flex-wrap items-center gap-2">
         {!department && (
           <select value={d.department_id} onChange={e => setD(x => ({ ...x, department_id: e.target.value }))} className={`${field} w-auto`} aria-label={t.faq.department}>
-            {me.isAdmin && <option value="">{t.faq.general}</option>}
+            {me.contentAdmin && <option value="">{t.faq.general}</option>}
             {depts.map(x => <option key={x.id} value={x.id}>{deptName(t, x.id)}</option>)}
           </select>
         )}
@@ -75,7 +75,7 @@ export default function FaqList({ faqs, department, searchable }: { faqs: Faq[];
     return keys.map(k => ({ id: k, items: hits.filter(f => f.department_id === k) })).filter(g => g.items.length);
   }, [faqs, q, department]);
 
-  const canAdd = department ? me.canManage(department) : me.isAdmin || me.role === "leader";
+  const canAdd = department ? me.canManage(department) : me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.departmentId);
   const remove = async (f: Faq) => {
     const supabase = getSupabase();
     if (!supabase || !window.confirm(t.common.confirmDelete)) return;

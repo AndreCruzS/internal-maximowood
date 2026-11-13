@@ -15,7 +15,9 @@ type Me = {
   role: "member" | "leader" | "admin";
   departmentId: string | null;
   isAdmin: boolean;
-  /** Admins manage everything; a leader manages their own department. */
+  /** Full admin over every department's content (false for restricted admins, 0041). */
+  contentAdmin: boolean;
+  /** Full admins manage everything; leaders and restricted admins manage their own department. */
   canManage: (department: string | null | undefined) => boolean;
   shortcuts: Shortcut[];
   isShortcut: (href: string) => boolean;
@@ -26,8 +28,8 @@ const Ctx = createContext<Me | null>(null);
 
 /** Who's signed in (role, department, people entry) and their pinned shortcuts — for the whole intranet. */
 export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: React.ReactNode }) {
-  const [state, setState] = useState<{ loaded: boolean; userId: string | null; personId: string | null; name: string; role: Me["role"]; departmentId: string | null }>({
-    loaded: false, userId: null, personId: null, name: "", role: "member", departmentId: null,
+  const [state, setState] = useState<{ loaded: boolean; userId: string | null; personId: string | null; name: string; role: Me["role"]; departmentId: string | null; contentScope: "all" | "own" | null }>({
+    loaded: false, userId: null, personId: null, name: "", role: "member", departmentId: null, contentScope: null,
   });
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
 
@@ -40,10 +42,11 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
       if (!user || !active) return;
       // First visit: create the intranet profile for this login (no-op afterwards).
       await supabase.rpc("ensure_my_profile");
-      const [profile, person, cuts] = await Promise.all([
+      const [profile, person, cuts, content] = await Promise.all([
         supabase.from("profiles").select("role, department_id, full_name").eq("user_id", user.id).maybeSingle(),
         supabase.from("people").select("id, full_name").eq("user_id", user.id).maybeSingle(),
         supabase.from("shortcuts").select("id, title, href, external, sort").order("sort").order("created_at"),
+        supabase.rpc("is_content_admin"),
       ]);
       if (!active) return;
       setState({
@@ -53,6 +56,8 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
         name: person.data?.full_name || profile.data?.full_name || (user.user_metadata?.name as string | undefined) || user.email || "",
         role: (profile.data?.role as Me["role"]) ?? "member",
         departmentId: profile.data?.department_id ?? null,
+        // Before migration 0041 the function doesn't exist: admins keep full content rights.
+        contentScope: content.error ? null : content.data === true ? "all" : "own",
       });
       setShortcuts((cuts.data as Shortcut[] | null) ?? []);
     })();
@@ -62,9 +67,11 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
   }, []);
 
   const admin = isAdmin || state.role === "admin";
+  const contentAdmin = admin && state.contentScope !== "own";
   const canManage = useCallback(
-    (department: string | null | undefined) => admin || (state.role === "leader" && !!department && department === state.departmentId),
-    [admin, state.role, state.departmentId],
+    (department: string | null | undefined) =>
+      contentAdmin || ((state.role === "leader" || admin) && !!department && department === state.departmentId),
+    [contentAdmin, admin, state.role, state.departmentId],
   );
 
   const toggleShortcut = useCallback(
@@ -96,12 +103,13 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
     () => ({
       ...state,
       isAdmin: admin,
+      contentAdmin,
       canManage,
       shortcuts,
       isShortcut: (href: string) => shortcuts.some(s => s.href === href),
       toggleShortcut,
     }),
-    [state, admin, canManage, shortcuts, toggleShortcut],
+    [state, admin, contentAdmin, canManage, shortcuts, toggleShortcut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

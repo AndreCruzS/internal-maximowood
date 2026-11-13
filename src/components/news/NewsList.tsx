@@ -35,7 +35,7 @@ export default function NewsList({ news, confirmedIds, people, reactions, commen
 }) {
   const { t } = useI18n();
   const me = useMe();
-  const canPost = me.isAdmin || me.role === "leader";
+  const canPost = me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.departmentId);
   const [priority, setPriority] = useState<Priority | null>(priority0);
   const [team, setTeam] = useState<string | null>(team0);
   const [shown, setShown] = useState(PAGE);

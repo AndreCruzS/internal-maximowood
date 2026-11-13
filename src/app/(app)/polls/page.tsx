@@ -16,6 +16,6 @@ export default async function PollsPage() {
   const supabase = await getSupabaseServer();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   if (!supabase || !user) redirect("/login");
-  const [polls, canCreate, admin] = await Promise.all([loadPolls(supabase, user.id), supabase.rpc("can_create_polls"), supabase.rpc("is_admin")]);
+  const [polls, canCreate, admin] = await Promise.all([loadPolls(supabase, user.id), supabase.rpc("can_create_polls"), supabase.rpc("is_content_admin").then(r => (r.error ? supabase.rpc("is_admin") : r))]);
   return <PollsView polls={polls} canCreate={canCreate.data === true} isAdmin={admin.data === true} userId={user.id} />;
 }

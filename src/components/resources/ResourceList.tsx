@@ -44,11 +44,11 @@ function LinkForm({ link, defaultDept, onDone }: { link: Partial<LinkRow> | null
   const [busy, setBusy] = useState(false);
   const [d, setD] = useState({
     title: link?.title ?? "", url: link?.url ?? "", description: link?.description ?? "", kind: link?.kind ?? "doc",
-    language: link?.language ?? "", company_id: link?.company_id ?? "", department_id: link?.department_id ?? defaultDept ?? (me.isAdmin ? "" : me.departmentId ?? ""),
+    language: link?.language ?? "", company_id: link?.company_id ?? "", department_id: link?.department_id ?? defaultDept ?? (me.contentAdmin ? "" : me.departmentId ?? ""),
     visibility: link?.visibility ?? "everyone",
   });
   const set = (p: Partial<typeof d>) => setD(x => ({ ...x, ...p }));
-  const depts = me.isAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
+  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
 
   const save = async () => {
     const supabase = getSupabase();
@@ -56,7 +56,7 @@ function LinkForm({ link, defaultDept, onDone }: { link: Partial<LinkRow> | null
     setBusy(true);
     const row = {
       title: d.title.trim(), url: d.url.trim(), description: d.description.trim(), kind: d.kind, language: d.language || null,
-      company_id: d.company_id || null, department_id: d.department_id || (me.isAdmin ? null : me.departmentId),
+      company_id: d.company_id || null, department_id: d.department_id || (me.contentAdmin ? null : me.departmentId),
       visibility: d.department_id ? d.visibility : "everyone",
     };
     const { error } = link?.id
@@ -81,7 +81,7 @@ function LinkForm({ link, defaultDept, onDone }: { link: Partial<LinkRow> | null
       <div><label className={label}>{t.resources.company}</label>
         <select value={d.company_id} onChange={e => set({ company_id: e.target.value })} className={field}><option value="">{t.resources.allCompanies}</option>{COMPANIES.filter(c => c.id !== "gmx").map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
       <div><label className={label}>{t.resources.department}</label>
-        <select value={d.department_id} onChange={e => set({ department_id: e.target.value })} className={field}>{me.isAdmin && <option value="">{t.resources.allDepartments}</option>}{depts.map(x => <option key={x.id} value={x.id}>{deptName(t, x.id)}</option>)}</select></div>
+        <select value={d.department_id} onChange={e => set({ department_id: e.target.value })} className={field}>{me.contentAdmin && <option value="">{t.resources.allDepartments}</option>}{depts.map(x => <option key={x.id} value={x.id}>{deptName(t, x.id)}</option>)}</select></div>
       <div><label className={label}>{t.resources.visibility}</label>
         <select value={d.visibility} disabled={!d.department_id} onChange={e => set({ visibility: e.target.value as LinkRow["visibility"] })} className={field}>
           <option value="everyone">{t.resources.everyone}</option><option value="department">{t.resources.departmentOnly}</option></select></div>
@@ -125,7 +125,7 @@ export default function ResourceList({ links, owners, department, compact, canAs
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.sort - b.sort || a.title.localeCompare(b.title));
   }, [links, q, dept, kind, company]);
 
-  const canAdd = me.isAdmin || me.role === "leader";
+  const canAdd = me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.departmentId);
   const select = "h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm";
   const reviewed = async (l: LinkRow) => {
     const supabase = getSupabase();
@@ -171,7 +171,7 @@ export default function ResourceList({ links, owners, department, compact, canAs
           )}
         </div>
       )}
-      {compact && canAdd && (me.canManage(department) || me.isAdmin) && editing === null && (
+      {compact && canAdd && (me.canManage(department) || me.contentAdmin) && editing === null && (
         <button type="button" onClick={() => setEditing("new")} className="flex items-center gap-1.5 text-sm font-bold text-[#00704a] hover:underline">
           <Plus className="h-4 w-4" /> {t.resources.add}
         </button>

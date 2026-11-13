@@ -30,13 +30,13 @@ export default function NewsEditor({ post }: { post: NewsItem | null }) {
     image_url: post?.image_url ?? "",
     link_url: post?.link_url ?? "",
     company_id: post?.company_id ?? "",
-    department_id: post?.department_id ?? (me.isAdmin ? "" : me.departmentId ?? ""),
+    department_id: post?.department_id ?? (me.contentAdmin ? "" : me.departmentId ?? ""),
     featured: post?.featured ?? false,
     priority: (post ? priorityOf(post) : "update") as Priority,
     language: post?.language ?? locale,
   });
   const set = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
-  const departments = me.isAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
+  const departments = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
 
   const save = async () => {
     const supabase = getSupabase();
@@ -49,7 +49,7 @@ export default function NewsEditor({ post }: { post: NewsItem | null }) {
       link_url: d.link_url.trim() || null,
       company_id: d.company_id || null,
       // Leaders always post for their own department (their profile may load after the form).
-      department_id: d.department_id || (me.isAdmin ? null : me.departmentId),
+      department_id: d.department_id || (me.contentAdmin ? null : me.departmentId),
       featured: d.featured,
       priority: d.priority,
       language: d.language || null,
@@ -98,7 +98,7 @@ export default function NewsEditor({ post }: { post: NewsItem | null }) {
           <div>
             <label className={label} htmlFor="n-dept">{t.news.department}</label>
             <select id="n-dept" value={d.department_id} onChange={e => set({ department_id: e.target.value })} className={field}>
-              {me.isAdmin && <option value="">{t.news.allDepartments}</option>}
+              {me.contentAdmin && <option value="">{t.news.allDepartments}</option>}
               {departments.map(x => <option key={x.id} value={x.id}>{deptName(t, x.id)}</option>)}
             </select>
           </div>

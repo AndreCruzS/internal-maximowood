@@ -13,9 +13,14 @@ export async function canAssignPlaybook(supabase: SupabaseClient, playbookId: st
   return data === true;
 }
 
-/** Is the signed-in user on this department's team (a position in it or their profile department), or an admin? */
+/**
+ * Is the signed-in user on this department's team (a position in it or their profile department), or a
+ * full admin? Restricted admins (0041) only edit their own department.
+ */
 export async function canEditDepartment(supabase: SupabaseClient, department: string, isAdmin: boolean): Promise<boolean> {
-  if (isAdmin) return true;
-  const [team, admin] = await Promise.all([supabase.rpc("in_department", { dept: department }), supabase.rpc("is_admin")]);
-  return team.data === true || admin.data === true;
+  const [team, content] = await Promise.all([supabase.rpc("in_department", { dept: department }), supabase.rpc("is_content_admin")]);
+  if (team.data === true || content.data === true) return true;
+  // Before migration 0041: any admin.
+  if (content.error) return isAdmin || (await supabase.rpc("is_admin")).data === true;
+  return false;
 }
