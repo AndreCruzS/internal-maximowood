@@ -17,6 +17,8 @@ type Me = {
   isAdmin: boolean;
   /** Full admin over every department's content (false for restricted admins, 0041). */
   contentAdmin: boolean;
+  /** The department someone posts into by default: their profile department, else their org-chart one. */
+  homeDepartment: string | null;
   /** Full admins manage everything; leaders and restricted admins manage their own department. */
   canManage: (department: string | null | undefined) => boolean;
   shortcuts: Shortcut[];
@@ -28,8 +30,8 @@ const Ctx = createContext<Me | null>(null);
 
 /** Who's signed in (role, department, people entry) and their pinned shortcuts — for the whole intranet. */
 export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: React.ReactNode }) {
-  const [state, setState] = useState<{ loaded: boolean; userId: string | null; personId: string | null; name: string; role: Me["role"]; departmentId: string | null; contentScope: "all" | "own" | null }>({
-    loaded: false, userId: null, personId: null, name: "", role: "member", departmentId: null, contentScope: null,
+  const [state, setState] = useState<{ loaded: boolean; userId: string | null; personId: string | null; name: string; role: Me["role"]; departmentId: string | null; contentScope: "all" | "own" | null; teams: string[] }>({
+    loaded: false, userId: null, personId: null, name: "", role: "member", departmentId: null, contentScope: null, teams: [],
   });
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
 
@@ -44,7 +46,7 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
       await supabase.rpc("ensure_my_profile");
       const [profile, person, cuts, content] = await Promise.all([
         supabase.from("profiles").select("role, department_id, full_name").eq("user_id", user.id).maybeSingle(),
-        supabase.from("people").select("id, full_name").eq("user_id", user.id).maybeSingle(),
+        supabase.from("people").select("id, full_name, positions(department_id)").eq("user_id", user.id).maybeSingle(),
         supabase.from("shortcuts").select("id, title, href, external, sort").order("sort").order("created_at"),
         supabase.rpc("is_content_admin"),
       ]);
@@ -58,6 +60,7 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
         departmentId: profile.data?.department_id ?? null,
         // Before migration 0041 the function doesn't exist: admins keep full content rights.
         contentScope: content.error ? null : content.data === true ? "all" : "own",
+        teams: ((person.data as { positions?: { department_id: string | null }[] } | null)?.positions ?? []).map(x => x.department_id).filter((x): x is string => !!x),
       });
       setShortcuts((cuts.data as Shortcut[] | null) ?? []);
     })();
@@ -70,8 +73,11 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
   const contentAdmin = admin && state.contentScope !== "own";
   const canManage = useCallback(
     (department: string | null | undefined) =>
-      contentAdmin || ((state.role === "leader" || admin) && !!department && department === state.departmentId),
-    [contentAdmin, admin, state.role, state.departmentId],
+      contentAdmin ||
+      (!!department && state.role === "leader" && department === state.departmentId) ||
+      // Restricted admins (0041/0042): the departments they're on (org chart or profile).
+      (!!department && admin && (department === state.departmentId || state.teams.includes(department))),
+    [contentAdmin, admin, state.role, state.departmentId, state.teams],
   );
 
   const toggleShortcut = useCallback(
@@ -104,6 +110,7 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
       ...state,
       isAdmin: admin,
       contentAdmin,
+      homeDepartment: state.departmentId ?? state.teams[0] ?? null,
       canManage,
       shortcuts,
       isShortcut: (href: string) => shortcuts.some(s => s.href === href),

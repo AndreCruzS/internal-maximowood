@@ -44,11 +44,11 @@ function LinkForm({ link, defaultDept, onDone }: { link: Partial<LinkRow> | null
   const [busy, setBusy] = useState(false);
   const [d, setD] = useState({
     title: link?.title ?? "", url: link?.url ?? "", description: link?.description ?? "", kind: link?.kind ?? "doc",
-    language: link?.language ?? "", company_id: link?.company_id ?? "", department_id: link?.department_id ?? defaultDept ?? (me.contentAdmin ? "" : me.departmentId ?? ""),
+    language: link?.language ?? "", company_id: link?.company_id ?? "", department_id: link?.department_id ?? defaultDept ?? (me.contentAdmin ? "" : me.homeDepartment ?? ""),
     visibility: link?.visibility ?? "everyone",
   });
   const set = (p: Partial<typeof d>) => setD(x => ({ ...x, ...p }));
-  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
+  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canManage(x.id));
 
   const save = async () => {
     const supabase = getSupabase();
@@ -56,7 +56,7 @@ function LinkForm({ link, defaultDept, onDone }: { link: Partial<LinkRow> | null
     setBusy(true);
     const row = {
       title: d.title.trim(), url: d.url.trim(), description: d.description.trim(), kind: d.kind, language: d.language || null,
-      company_id: d.company_id || null, department_id: d.department_id || (me.contentAdmin ? null : me.departmentId),
+      company_id: d.company_id || null, department_id: d.department_id || (me.contentAdmin ? null : me.homeDepartment),
       visibility: d.department_id ? d.visibility : "everyone",
     };
     const { error } = link?.id
@@ -125,7 +125,7 @@ export default function ResourceList({ links, owners, department, compact, canAs
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.sort - b.sort || a.title.localeCompare(b.title));
   }, [links, q, dept, kind, company]);
 
-  const canAdd = me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.departmentId);
+  const canAdd = me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment);
   const select = "h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm";
   const reviewed = async (l: LinkRow) => {
     const supabase = getSupabase();

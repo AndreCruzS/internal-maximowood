@@ -21,13 +21,13 @@ function FaqForm({ faq, department, onDone }: { faq: Partial<Faq> | null; depart
   const router = useRouter();
   const [d, setD] = useState({
     question: faq?.question ?? "", answer: faq?.answer ?? "", language: faq?.language ?? locale,
-    department_id: faq?.department_id ?? department ?? (me.contentAdmin ? "" : me.departmentId ?? ""),
+    department_id: faq?.department_id ?? department ?? (me.contentAdmin ? "" : me.homeDepartment ?? ""),
   });
-  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
+  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canManage(x.id));
   const save = async () => {
     const supabase = getSupabase();
     if (!supabase || !d.question.trim()) return;
-    const row = { question: d.question.trim(), answer: d.answer.trim(), language: d.language || null, department_id: d.department_id || (me.contentAdmin ? null : me.departmentId) };
+    const row = { question: d.question.trim(), answer: d.answer.trim(), language: d.language || null, department_id: d.department_id || (me.contentAdmin ? null : me.homeDepartment) };
     const { error } = faq?.id ? await supabase.from("faqs").update(row).eq("id", faq.id) : await supabase.from("faqs").insert(row);
     if (error) return toast.error(error.message);
     toast.success(t.common.saved);
@@ -75,7 +75,7 @@ export default function FaqList({ faqs, department, searchable }: { faqs: Faq[];
     return keys.map(k => ({ id: k, items: hits.filter(f => f.department_id === k) })).filter(g => g.items.length);
   }, [faqs, q, department]);
 
-  const canAdd = department ? me.canManage(department) : me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.departmentId);
+  const canAdd = department ? me.canManage(department) : me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment);
   const remove = async (f: Faq) => {
     const supabase = getSupabase();
     if (!supabase || !window.confirm(t.common.confirmDelete)) return;

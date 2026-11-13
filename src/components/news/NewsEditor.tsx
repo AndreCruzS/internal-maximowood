@@ -30,13 +30,13 @@ export default function NewsEditor({ post }: { post: NewsItem | null }) {
     image_url: post?.image_url ?? "",
     link_url: post?.link_url ?? "",
     company_id: post?.company_id ?? "",
-    department_id: post?.department_id ?? (me.contentAdmin ? "" : me.departmentId ?? ""),
+    department_id: post?.department_id ?? (me.contentAdmin ? "" : me.homeDepartment ?? ""),
     featured: post?.featured ?? false,
     priority: (post ? priorityOf(post) : "update") as Priority,
     language: post?.language ?? locale,
   });
   const set = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
-  const departments = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
+  const departments = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canManage(x.id));
 
   const save = async () => {
     const supabase = getSupabase();
@@ -49,7 +49,7 @@ export default function NewsEditor({ post }: { post: NewsItem | null }) {
       link_url: d.link_url.trim() || null,
       company_id: d.company_id || null,
       // Leaders always post for their own department (their profile may load after the form).
-      department_id: d.department_id || (me.contentAdmin ? null : me.departmentId),
+      department_id: d.department_id || (me.contentAdmin ? null : me.homeDepartment),
       featured: d.featured,
       priority: d.priority,
       language: d.language || null,

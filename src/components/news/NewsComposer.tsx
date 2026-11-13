@@ -26,8 +26,8 @@ export default function NewsComposer({ self, team }: { self: FeedPerson | null; 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [withLink, setWithLink] = useState(false);
-  const departments = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => x.id === me.departmentId);
-  const startDept = me.contentAdmin ? (team && team !== COMPANY_WIDE ? team : "") : me.departmentId ?? "";
+  const departments = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canManage(x.id));
+  const startDept = me.contentAdmin ? (team && team !== COMPANY_WIDE ? team : "") : me.homeDepartment ?? "";
   const [d, setD] = useState({ title: "", body: "", image_url: "", link_url: "", department_id: startDept, priority: "update" as Priority });
   const set = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const first = (self?.name ?? me.name).split(/\s+/)[0];
@@ -45,7 +45,7 @@ export default function NewsComposer({ self, team }: { self: FeedPerson | null; 
       image_url: d.image_url || null,
       link_url: d.link_url.trim() || null,
       company_id: null,
-      department_id: d.department_id || (me.contentAdmin ? null : me.departmentId),
+      department_id: d.department_id || (me.contentAdmin ? null : me.homeDepartment),
       priority: d.priority,
       language: locale,
     }, { authorId: me.userId });
@@ -56,7 +56,7 @@ export default function NewsComposer({ self, team }: { self: FeedPerson | null; 
     router.refresh();
   };
 
-  const avatar = <Photo person={{ full_name: self?.name ?? me.name ?? "?", photo_url: self?.photo_url ?? null }} size={44} color={colorOf(self?.department_id ?? me.departmentId)} />;
+  const avatar = <Photo person={{ full_name: self?.name ?? me.name ?? "?", photo_url: self?.photo_url ?? null }} size={44} color={colorOf(self?.department_id ?? me.homeDepartment)} />;
 
   if (!open) {
     return (
