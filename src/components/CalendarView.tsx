@@ -48,12 +48,14 @@ const noSubscribe = () => () => {};
 export const useMounted = () => useSyncExternalStore(noSubscribe, () => true, () => false);
 
 /** A month grid (Sunday-first, 6 weeks) plus the month's events as a list. */
-export default function CalendarView({ month, events, companyConnected, failed }: {
+export default function CalendarView({ month, events, companyConnected, failed, sources = ["company", "us", "br"] }: {
   /** "YYYY-MM" */
   month: string;
   events: CalendarEvent[];
   companyConnected: boolean;
   failed: CalendarSource[];
+  /** Legend: only the calendars this viewer gets. */
+  sources?: CalendarSource[];
 }) {
   const mounted = useMounted();
   const { t, tag } = useI18n();
@@ -95,7 +97,7 @@ export default function CalendarView({ month, events, companyConnected, failed }
       </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
-        {(["company", "us", "br"] as const).map(s => (
+        {sources.map(s => (
           <span key={s} className={`rounded-full border px-2.5 py-1 font-bold ${SOURCE_STYLE[s]}`}>{sourceLabel(t, s)}</span>
         ))}
         {!companyConnected && <span className="py-1 text-gray-500">{t.calendar.notConnected}</span>}

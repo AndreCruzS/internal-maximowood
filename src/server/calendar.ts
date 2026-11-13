@@ -5,6 +5,8 @@
  * URLs separated by spaces or commas). No Google credentials needed.
  */
 
+import type { OfficeHoliday } from "@/lib/holidays";
+
 export type CalendarSource = "us" | "br" | "company";
 export type CalendarLocale = "en" | "es" | "pt";
 
@@ -182,26 +184,46 @@ export function companyCalendarUrls(): string[] {
   return (process.env.COMPANY_CALENDAR_ICS_URL ?? "").split(/[\s,]+/).map(s => s.trim()).filter(s => /^https:\/\//.test(s));
 }
 
-export type CalendarResult = { events: CalendarEvent[]; companyConnected: boolean; failed: CalendarSource[] };
+export type CalendarResult = { events: CalendarEvent[]; companyConnected: boolean; failed: CalendarSource[]; sources: CalendarSource[] };
+
+/**
+ * Which holidays a viewer gets: `feeds` are the national public-holiday calendars (Google), `office`
+ * the company's own holiday rows (office_holidays) shown instead, under `officeSource`'s flag.
+ * Default (no scope): both national feeds, as before.
+ */
+export type HolidayScope = { feeds: ("us" | "br")[]; office?: { source: "us" | "br"; rows: OfficeHoliday[] } };
+
+const officeEvents = ({ source, rows }: NonNullable<HolidayScope["office"]>, from: Date, to: Date): CalendarEvent[] => {
+  const a = ymd(new Date(from.getTime() - DAY)), b = ymd(to);
+  return rows.filter(r => r.day >= a && r.day < b).map(r => ({
+    id: `office:${r.id}`,
+    title: r.kind === "reduced" && r.opens && r.closes ? `${r.name} (${r.opens.slice(0, 5)}–${r.closes.slice(0, 5)})` : r.name,
+    start: r.day,
+    end: ymd(new Date(Date.parse(`${r.day}T00:00:00Z`) + DAY)),
+    allDay: true,
+    location: "",
+    source,
+  }));
+};
 
 /** Events overlapping [from, to), sorted by start. Feeds that fail are reported, not fatal. */
-export async function getCalendarEvents(from: Date, to: Date, locale: CalendarLocale = "en"): Promise<CalendarResult> {
+export async function getCalendarEvents(from: Date, to: Date, locale: CalendarLocale = "en", scope: HolidayScope = { feeds: ["us", "br"] }): Promise<CalendarResult> {
   const companyUrls = companyCalendarUrls();
   const jobs: { source: CalendarSource; run: () => Promise<CalendarEvent[]> }[] = [
-    { source: "us", run: () => holidays("us", locale, from, to) },
-    { source: "br", run: () => holidays("br", locale, from, to) },
+    ...scope.feeds.map(c => ({ source: c, run: () => holidays(c, locale, from, to) })),
     ...companyUrls.map(url => ({ source: "company" as const, run: async () => toEvents(await fetchIcs(url), "company", from, to) })),
   ];
   const settled = await Promise.allSettled(jobs.map(j => j.run()));
-  const events: CalendarEvent[] = [];
+  const events: CalendarEvent[] = scope.office ? officeEvents(scope.office, from, to) : [];
   const failed = new Set<CalendarSource>();
   settled.forEach((r, i) => (r.status === "fulfilled" ? events.push(...r.value) : failed.add(jobs[i].source)));
   events.sort((a, b) => a.start.localeCompare(b.start) || a.source.localeCompare(b.source));
-  return { events, companyConnected: companyUrls.length > 0, failed: [...failed] };
+  const sources = new Set<CalendarSource>(["company", ...scope.feeds, ...(scope.office ? [scope.office.source] : [])]);
+  return { events, companyConnected: companyUrls.length > 0, failed: [...failed], sources: (["company", "us", "br"] as const).filter(x => sources.has(x)) };
 }
 
 /** From yesterday (time-zone slack) through the next `days` days. */
-export function getUpcomingEvents(days = 60, locale: CalendarLocale = "en"): Promise<CalendarResult> {
+export function getUpcomingEvents(days = 60, locale: CalendarLocale = "en", scope?: HolidayScope): Promise<CalendarResult> {
   const from = new Date(Date.now() - 86_400_000);
-  return getCalendarEvents(from, new Date(from.getTime() + days * 86_400_000), locale);
+  return getCalendarEvents(from, new Date(from.getTime() + days * 86_400_000), locale, scope);
 }
