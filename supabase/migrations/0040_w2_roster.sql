@@ -76,6 +76,14 @@ from public.people p
 where r.person_id is null and p.active and public.name_key(p.full_name) = public.name_key(r.name)
   and (select count(*) from public.people q where q.active and public.name_key(q.full_name) = public.name_key(r.name)) = 1;
 
+-- Confirmed by Anna (13 Nov 2026): "Paulo Renelli" (paulo.renelli@gmxgroup.us) is "Paulo Renelli Neto".
+update public.hr_w2_roster r set person_id = p.id
+from public.people p
+where r.name = 'Paulo Renelli Neto' and r.person_id is null and p.active
+  and public.name_key(p.full_name) = 'paulo renelli' and lower(p.email) = 'paulo.renelli@gmxgroup.us';
+update public.people p set employment_type = 'w2', work_country = 'US', legal_entity = 'GMX Holding LLC', holiday_calendar = 'gmx-us'
+from public.hr_w2_roster r where r.name = 'Paulo Renelli Neto' and r.person_id = p.id;
+
 -- The HR-fields guard lets this automatic setup through (flag set only inside apply_w2_roster).
 create or replace function public.people_hr_fields_guard() returns trigger
 language plpgsql set search_path = public as $$
