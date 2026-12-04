@@ -97,8 +97,11 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
   const [roles, setRoles] = useState<Pos[]>(myPositions.length ? myPositions.map(toPos) : [{ title: "", department: "" }]);
   const setRole = (i: number, patch: Partial<Pos>) => setRoles(list => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const [showAll, setShowAll] = useState(false);
+  // The DIRECT superior is its own required answer; the team list is only peers and reports.
+  const reportsToPerson = positions.find(p => p.id === myPositions[0]?.reports_to)?.person_id ?? "";
+  const [superior, setSuperior] = useState<string>(savedTeam.find(r => r.relation === "superior")?.other_person_id ?? reportsToPerson);
   const [team, setTeam] = useState<{ person: string; relation: Relation }[]>(
-    savedTeam.filter(r => ["superior", "peer", "report"].includes(r.relation)).map(r => ({ person: r.other_person_id, relation: r.relation as Relation })),
+    savedTeam.filter(r => ["peer", "report"].includes(r.relation)).map(r => ({ person: r.other_person_id, relation: r.relation as Relation })),
   );
   const [pick, setPick] = useState("");
 
@@ -114,8 +117,11 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
   const deptOf = (personId: string) => positions.filter(x => x.person_id === personId).map(x => x.department_id ?? "leadership");
   const deptColleagues = people.filter(p => p.id !== myself && deptOf(p.id).some(x => myDepts.has(x)));
   const colleagues = showAll ? people.filter(p => p.id !== myself) : deptColleagues;
-  const hasTeamStep = deptColleagues.length > 0 || team.length > 0;
-  const lastStep = hasTeamStep ? 3 : 2;
+  // Everyone answers the team step: it holds the required direct superior.
+  const lastStep = 3;
+  // Leadership (no department) may report to no one: that's the partners' row.
+  const atTop = roles[0]?.department === "leadership";
+  const otherPeople = people.filter(p => p.id !== myself && !deptColleagues.includes(p));
   const daysInMonth = d.birth_month ? new Date(2024, Number(d.birth_month), 0).getDate() : 31;
   const thisYear = new Date().getFullYear();
 
@@ -123,6 +129,7 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
     if (step === 0) return [!d.first.trim() && w.firstName, !d.last.trim() && w.lastName, !me && matches.length > 0 && !d.claim && w.isThisYou].filter(Boolean) as string[];
     if (step === 1) return [!d.country && w.country, !!d.country && !d.city.trim() && w.city].filter(Boolean) as string[];
     if (step === 2) return [!d.office && w.office, roles.some(r => !r.department) && w.department, roles.some(r => !r.title.trim()) && w.position].filter(Boolean) as string[];
+    if (step === 3) return [(!superior || (superior === "none" && !atTop)) && w.directSuperiorField].filter(Boolean) as string[];
     return [];
   };
   const next = () => {
@@ -194,7 +201,11 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
     }
 
     // 4. Team → org chart, then mark the questionnaire done.
-    const { error: e3 } = await supabase.rpc("save_my_team", { answers: team });
+    const answers = [
+      ...team.filter(x => x.person !== superior),
+      ...(superior && superior !== "none" ? [{ person: superior, relation: "superior" as const }] : []),
+    ];
+    const { error: e3 } = await supabase.rpc("save_my_team", { answers });
     if (e3) return fail(e3.message);
     const { error: e4 } = await supabase.rpc("complete_my_onboarding");
     if (e4) return fail(e4.message);
@@ -202,7 +213,7 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
     setStep(4);
   };
 
-  const steps = hasTeamStep ? [w.s1, w.s2, w.s3, w.s4] : [w.s1, w.s2, w.s3];
+  const steps = [w.s1, w.s2, w.s3, w.s4];
 
   return (
     <div className="min-h-screen bg-[#F7F8F7] px-4 py-8 sm:py-14">
@@ -415,9 +426,28 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
             </div>
           )}
 
-          {step === 3 && hasTeamStep && (
+          {step === 3 && (
             <div className="space-y-5">
               <h2 className="text-xl font-black text-gray-900">{w.s4}</h2>
+              <div className="rounded-xl border-2 border-[#009f67] bg-[#f2fbf7] p-4">
+                <label htmlFor="direct-superior" className="block text-base font-black text-gray-900">
+                  {w.directSuperior} <span className="text-red-600">*</span>
+                </label>
+                <p className="mb-3 mt-1 text-sm text-gray-700">{w.directSuperiorHint}</p>
+                <select id="direct-superior" required value={superior} onChange={e => setSuperior(e.target.value)} className={field}>
+                  <option value="">{w.chooseSuperior}</option>
+                  {atTop && <option value="none">{w.noSuperior}</option>}
+                  {deptColleagues.length > 0 && (
+                    <optgroup label={w.yourDepartment}>
+                      {deptColleagues.map(p => <option key={p.id} value={p.id}>{p.full_name}{titleOf(p.id) ? ` — ${titleOf(p.id)}` : ""}</option>)}
+                    </optgroup>
+                  )}
+                  <optgroup label={w.everyoneElse}>
+                    {otherPeople.map(p => <option key={p.id} value={p.id}>{p.full_name}{titleOf(p.id) ? ` — ${titleOf(p.id)}` : ""}</option>)}
+                  </optgroup>
+                </select>
+              </div>
+              <h3 className="pt-2 text-sm font-black text-gray-900">{w.otherColleagues}</h3>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-gray-600">{w.teamIntro}</p>
                 <button type="button" onClick={() => setShowAll(v => !v)} className="text-sm font-bold text-[#00704a] hover:underline">{showAll ? w.onlyDepartment : w.showEveryone}</button>
@@ -433,7 +463,7 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
                 aria-label={w.addColleague}
               >
                 <option value="">{w.addColleague}</option>
-                {colleagues.filter(p => !team.some(x => x.person === p.id)).map(p => (
+                {colleagues.filter(p => p.id !== superior && !team.some(x => x.person === p.id)).map(p => (
                   <option key={p.id} value={p.id}>{p.full_name}{titleOf(p.id) ? ` — ${titleOf(p.id)}` : ""}</option>
                 ))}
               </select>
@@ -448,7 +478,7 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
                           <span className="block text-xs text-gray-500">{titleOf(m.person)}</span>
                         </span>
                         <div className="flex rounded-lg border border-gray-200 p-0.5 text-xs font-bold">
-                          {(["superior", "peer", "report"] as const).map(r => (
+                          {(["peer", "report"] as const).map(r => (
                             <button key={r} type="button" onClick={() => setTeam(list => list.map(x => (x.person === m.person ? { ...x, relation: r } : x)))}
                               className={`rounded-md px-2.5 py-1.5 ${m.relation === r ? "bg-[#009f67] text-white" : "text-gray-500 hover:text-gray-800"}`}>
                               {w[r]}

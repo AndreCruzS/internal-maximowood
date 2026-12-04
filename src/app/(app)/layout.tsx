@@ -17,6 +17,11 @@ export default async function AppGroupLayout({
     const { data, error } = await supabase.from("profiles").select("onboarded_at").eq("user_id", user.id).maybeSingle();
     // Fails open (e.g. before the 0007 migration) so the portal never locks people out.
     if (!error && data && !data.onboarded_at) redirect("/welcome");
+    // Everyone needs a direct superior on the org chart (0045); fails open before that migration.
+    if (!error && data?.onboarded_at) {
+      const missing = await supabase.rpc("my_superior_missing");
+      if (!missing.error && missing.data === true) redirect("/welcome/superior");
+    }
   }
   return (
     <ErrorBoundary>
