@@ -15,7 +15,7 @@ const DEFAULT_DEPTH = 2; // levels expanded below the GMX root on first load
 /** Height of one row of the chart (card + connectors), so each seniority level gets its own row. */
 const ROW = 244; // li padding 28 + ul padding 28 + photo overhang 32 + card 156
 
-type Tree = { children: Map<string, Position[]>; roots: Position[]; board: Position[]; base: number };
+type Tree = { children: Map<string, Position[]>; roots: Position[]; base: number };
 
 /** Whale-style org chart: top-down cards, collapsible branches, zoom/pan canvas, detail panel. */
 export default function OrgChart({ people, positions, dept, isAdmin = false }: { people: Person[]; positions: Position[]; dept: string; isAdmin?: boolean }) {
@@ -38,13 +38,11 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
       if (p.reports_to && ids.has(p.reports_to)) children.set(p.reports_to, [...(children.get(p.reports_to) ?? []), p]);
       else roots.push(p);
     }
-    roots.sort((a, b) => Number(!!a.department_id) - Number(!!b.department_id) || a.sort - b.sort);
+    // Every top-level person hangs off the GMX box on the row of their level: partners on top,
+    // then every C-level on one row, every director on the next, and so on.
+    roots.sort((a, b) => levelOf(a) - levelOf(b) || Number(!!a.department_id) - Number(!!b.department_id) || a.sort - b.sort);
     for (const list of children.values()) list.sort((a, b) => a.sort - b.sort);
-    // Leadership with no one reporting to them yet sits in a row under the GMX box,
-    // so the department trees don't all share one very wide row with them.
-    const board = roots.filter(r => !r.department_id && !children.has(r.id));
-    const top = roots.filter(r => !board.includes(r));
-    return { children, roots: top, board, base: Math.min(...top.map(levelOf)) };
+    return { children, roots, base: Math.min(...roots.map(levelOf)) };
   }, [positions, dept]);
 
   // Collapsed branches: everything deeper than DEFAULT_DEPTH starts collapsed.
@@ -212,7 +210,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
         }}
       >
         <div ref={canvas} className="orgchart inline-block origin-top-left px-6 pb-10" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
-          {tree.roots.length === 0 && tree.board.length === 0 ? (
+          {tree.roots.length === 0 ? (
             <p className="p-10 text-sm text-gray-500">{t.people.noOne}</p>
           ) : (
             <ul>
@@ -220,11 +218,8 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
                 <div className="rounded-2xl border-2 border-[#009f67]/40 bg-white px-6 pb-5 pt-4 shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/brand/gmx-logo-color.png" alt="GMX Group" className="mx-auto h-8 w-auto" />
-                  {tree.board.length > 0 && (
-                    <ul className="board">{tree.board.map(b => card(b, levelOf(b) - 1))}</ul>
-                  )}
                 </div>
-                {tree.roots.length > 0 && <ul>{tree.roots.map(r => card(r, tree.base - 1))}</ul>}
+                <ul>{tree.roots.map(r => card(r, tree.base - 1))}</ul>
               </li>
             </ul>
           )}

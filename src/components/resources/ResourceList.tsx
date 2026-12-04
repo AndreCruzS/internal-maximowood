@@ -37,18 +37,19 @@ export const KIND_ICON: Record<string, typeof Globe> = {
 const field = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-[#009f67]";
 const label = "mb-1 block text-xs font-bold text-gray-500";
 
-function LinkForm({ link, defaultDept, onDone }: { link: Partial<LinkRow> | null; defaultDept: string | null; onDone: () => void }) {
+/** Add or edit a link. On a department page `defaultKind: "web_app"` makes it a tool card. */
+export function LinkForm({ link, defaultDept, defaultKind = "doc", onDone }: { link: Partial<LinkRow> | null; defaultDept: string | null; defaultKind?: string; onDone: () => void }) {
   const { t } = useI18n();
   const me = useMe();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [d, setD] = useState({
-    title: link?.title ?? "", url: link?.url ?? "", description: link?.description ?? "", kind: link?.kind ?? "doc",
-    language: link?.language ?? "", company_id: link?.company_id ?? "", department_id: link?.department_id ?? defaultDept ?? (me.contentAdmin ? "" : me.homeDepartment ?? ""),
+    title: link?.title ?? "", url: link?.url ?? "", description: link?.description ?? "", kind: link?.kind ?? defaultKind,
+    language: link?.language ?? "", company_id: link?.company_id ?? "", department_id: link?.department_id ?? defaultDept ?? (me.contentAdmin ? "" : (me.canManage(me.homeDepartment) ? me.homeDepartment : me.editorOf[0] ?? me.homeDepartment) ?? ""),
     visibility: link?.visibility ?? "everyone",
   });
   const set = (p: Partial<typeof d>) => setD(x => ({ ...x, ...p }));
-  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canManage(x.id));
+  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canEditContent(x.id));
 
   const save = async () => {
     const supabase = getSupabase();
@@ -125,7 +126,7 @@ export default function ResourceList({ links, owners, department, compact, canAs
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.sort - b.sort || a.title.localeCompare(b.title));
   }, [links, q, dept, kind, company]);
 
-  const canAdd = me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment);
+  const canAdd = me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment) || me.editorOf.length > 0;
   const select = "h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm";
   const reviewed = async (l: LinkRow) => {
     const supabase = getSupabase();
@@ -171,7 +172,7 @@ export default function ResourceList({ links, owners, department, compact, canAs
           )}
         </div>
       )}
-      {compact && canAdd && (me.canManage(department) || me.contentAdmin) && editing === null && (
+      {compact && (me.canEditContent(department) || me.contentAdmin) && editing === null && (
         <button type="button" onClick={() => setEditing("new")} className="flex items-center gap-1.5 text-sm font-bold text-[#00704a] hover:underline">
           <Plus className="h-4 w-4" /> {t.resources.add}
         </button>
@@ -184,7 +185,7 @@ export default function ResourceList({ links, owners, department, compact, canAs
         <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
           {list.map(l => {
             const Icon = KIND_ICON[l.kind] ?? Link2;
-            const manage = me.canManage(l.department_id);
+            const manage = me.canEditContent(l.department_id);
             return (
               <li key={l.id} className="group flex items-start gap-3 px-4 py-3">
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e6f6f0]"><Icon className="h-4 w-4 text-[#00704a]" /></span>

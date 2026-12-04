@@ -21,9 +21,9 @@ function FaqForm({ faq, department, onDone }: { faq: Partial<Faq> | null; depart
   const router = useRouter();
   const [d, setD] = useState({
     question: faq?.question ?? "", answer: faq?.answer ?? "", language: faq?.language ?? locale,
-    department_id: faq?.department_id ?? department ?? (me.contentAdmin ? "" : me.homeDepartment ?? ""),
+    department_id: faq?.department_id ?? department ?? (me.contentAdmin ? "" : (me.canManage(me.homeDepartment) ? me.homeDepartment : me.editorOf[0] ?? me.homeDepartment) ?? ""),
   });
-  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canManage(x.id));
+  const depts = me.contentAdmin ? DEPARTMENTS : DEPARTMENTS.filter(x => me.canEditContent(x.id));
   const save = async () => {
     const supabase = getSupabase();
     if (!supabase || !d.question.trim()) return;
@@ -75,7 +75,7 @@ export default function FaqList({ faqs, department, searchable }: { faqs: Faq[];
     return keys.map(k => ({ id: k, items: hits.filter(f => f.department_id === k) })).filter(g => g.items.length);
   }, [faqs, q, department]);
 
-  const canAdd = department ? me.canManage(department) : me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment);
+  const canAdd = department ? me.canEditContent(department) : me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment) || me.editorOf.length > 0;
   const remove = async (f: Faq) => {
     const supabase = getSupabase();
     if (!supabase || !window.confirm(t.common.confirmDelete)) return;
@@ -115,7 +115,7 @@ export default function FaqList({ faqs, department, searchable }: { faqs: Faq[];
                       <span className="font-bold text-gray-900">{f.question}</span>
                       {f.language && <span className="rounded bg-gray-100 px-1.5 text-[10px] font-bold uppercase text-gray-500">{f.language}</span>}
                     </button>
-                    {me.canManage(f.department_id) && (
+                    {me.canEditContent(f.department_id) && (
                       <span className="flex pr-2">
                         <button type="button" onClick={() => setEditing(f)} aria-label={t.common.edit} className="rounded p-1 text-gray-300 hover:bg-gray-100 hover:text-gray-600"><Pencil className="h-4 w-4" /></button>
                         <button type="button" onClick={() => remove(f)} aria-label={t.common.delete} className="rounded p-1 text-gray-300 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>

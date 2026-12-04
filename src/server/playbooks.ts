@@ -18,8 +18,12 @@ export async function canAssignPlaybook(supabase: SupabaseClient, playbookId: st
  * full admin? Restricted admins (0041) only edit their own department.
  */
 export async function canEditDepartment(supabase: SupabaseClient, department: string, isAdmin: boolean): Promise<boolean> {
-  const [team, content] = await Promise.all([supabase.rpc("in_department", { dept: department }), supabase.rpc("is_content_admin")]);
-  if (team.data === true || content.data === true) return true;
+  const [team, content, editor] = await Promise.all([
+    supabase.rpc("in_department", { dept: department }),
+    supabase.rpc("is_content_admin"),
+    supabase.rpc("is_department_editor", { dept: department }), // chosen page editors (0044)
+  ]);
+  if (team.data === true || content.data === true || editor.data === true) return true;
   // Before migration 0041: any admin.
   if (content.error) return isAdmin || (await supabase.rpc("is_admin")).data === true;
   return false;

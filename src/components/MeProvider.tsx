@@ -21,6 +21,10 @@ type Me = {
   homeDepartment: string | null;
   /** Full admins manage everything; leaders and restricted admins manage their own department. */
   canManage: (department: string | null | undefined) => boolean;
+  /** Department pages this person was chosen to edit (0044). */
+  editorOf: string[];
+  /** May add tools, documents and FAQs to this department page: canManage, or chosen as one of its editors. */
+  canEditContent: (department: string | null | undefined) => boolean;
   shortcuts: Shortcut[];
   isShortcut: (href: string) => boolean;
   toggleShortcut: (s: { title: string; href: string; external?: boolean }) => Promise<void>;
@@ -30,8 +34,8 @@ const Ctx = createContext<Me | null>(null);
 
 /** Who's signed in (role, department, people entry) and their pinned shortcuts — for the whole intranet. */
 export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: React.ReactNode }) {
-  const [state, setState] = useState<{ loaded: boolean; userId: string | null; personId: string | null; name: string; role: Me["role"]; departmentId: string | null; contentScope: "all" | "own" | null; teams: string[] }>({
-    loaded: false, userId: null, personId: null, name: "", role: "member", departmentId: null, contentScope: null, teams: [],
+  const [state, setState] = useState<{ loaded: boolean; userId: string | null; personId: string | null; name: string; role: Me["role"]; departmentId: string | null; contentScope: "all" | "own" | null; teams: string[]; editorOf: string[] }>({
+    loaded: false, userId: null, personId: null, name: "", role: "member", departmentId: null, contentScope: null, teams: [], editorOf: [],
   });
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
 
@@ -50,6 +54,10 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
         supabase.from("shortcuts").select("id, title, href, external, sort").order("sort").order("created_at"),
         supabase.rpc("is_content_admin"),
       ]);
+      // Department pages they were chosen to edit (before migration 0044 the table doesn't exist: none).
+      const editing = person.data?.id
+        ? await supabase.from("department_editors").select("department_id").eq("person_id", person.data.id)
+        : { data: [] };
       if (!active) return;
       setState({
         loaded: true,
@@ -61,6 +69,7 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
         // Before migration 0041 the function doesn't exist: admins keep full content rights.
         contentScope: content.error ? null : content.data === true ? "all" : "own",
         teams: ((person.data as { positions?: { department_id: string | null }[] } | null)?.positions ?? []).map(x => x.department_id).filter((x): x is string => !!x),
+        editorOf: ((editing.data as { department_id: string }[] | null) ?? []).map(x => x.department_id),
       });
       setShortcuts((cuts.data as Shortcut[] | null) ?? []);
     })();
@@ -78,6 +87,10 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
       // Restricted admins (0041/0042): the departments they're on (org chart or profile).
       (!!department && admin && (department === state.departmentId || state.teams.includes(department))),
     [contentAdmin, admin, state.role, state.departmentId, state.teams],
+  );
+  const canEditContent = useCallback(
+    (department: string | null | undefined) => canManage(department) || (!!department && state.editorOf.includes(department)),
+    [canManage, state.editorOf],
   );
 
   const toggleShortcut = useCallback(
@@ -112,11 +125,12 @@ export function MeProvider({ isAdmin, children }: { isAdmin: boolean; children: 
       contentAdmin,
       homeDepartment: state.departmentId ?? state.teams[0] ?? null,
       canManage,
+      canEditContent,
       shortcuts,
       isShortcut: (href: string) => shortcuts.some(s => s.href === href),
       toggleShortcut,
     }),
-    [state, admin, contentAdmin, canManage, shortcuts, toggleShortcut],
+    [state, admin, contentAdmin, canManage, canEditContent, shortcuts, toggleShortcut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

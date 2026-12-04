@@ -2,18 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AppWindow, Network, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AppWindow, Network, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { toast } from "sonner";
+import { getSupabase } from "@/lib/supabase/client";
+import { useMe } from "@/components/MeProvider";
+import EditorsPanel, { type Editor } from "@/components/department/EditorsPanel";
+import { fmt } from "@/lib/i18n/locale";
 import { COMPANIES, companyColor, departmentById, toolsFor, type CompanyId, type DepartmentId, type Tool } from "@/lib/intranet";
 import { useI18n } from "@/components/I18nProvider";
 import { deptDescription, deptName } from "@/lib/i18n/text";
 import ToolLink from "@/components/ToolLink";
-import ResourceList, { type LinkRow } from "@/components/resources/ResourceList";
+import ResourceList, { LinkForm, type LinkRow } from "@/components/resources/ResourceList";
 import FaqList, { type Faq } from "@/components/help/FaqList";
 import PlaybookList from "@/components/playbooks/PlaybookList";
 import ImportDialog from "@/components/playbooks/ImportDialog";
 import type { Playbook } from "@/lib/playbooks";
 
-export type TeamMember = { personId: string; name: string; photo: string | null; titles: string[]; team: string | null };
+export type TeamMember = { personId: string; name: string; photo: string | null; titles: string[]; team: string | null; signedIn: boolean };
 
 function Section({ id, title, action, children }: { id: string; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -45,7 +51,7 @@ const linkTool = (l: LinkRow, department: DepartmentId): Tool => ({
  * (SOPs, policies, rules, checklists, guides + linked docs), FAQs, and the team.
  * One brand filter at the top applies to all of it; group-wide items always show.
  */
-export default function DepartmentView({ id, links, owners, faqs, playbooks, peopleNames, team, canEdit }: {
+export default function DepartmentView({ id, links, owners, faqs, playbooks, peopleNames, team, canEdit, editors, canChooseEditors, directory }: {
   id: DepartmentId;
   links: LinkRow[];
   owners: Record<string, string>;
@@ -54,15 +60,32 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
   peopleNames: Record<string, string>;
   team: TeamMember[];
   canEdit: boolean;
+  editors: Editor[];
+  canChooseEditors: boolean;
+  directory: { id: string; name: string }[];
 }) {
   const { t } = useI18n();
+  const me = useMe();
+  const router = useRouter();
+  const canEditContent = me.canEditContent(id);
+  const [editingTool, setEditingTool] = useState<Partial<LinkRow> | "new" | null>(null);
+  const removeTool = async (l: LinkRow) => {
+    const supabase = getSupabase();
+    if (!supabase || !window.confirm(t.common.confirmDelete)) return;
+    const { error } = await supabase.from("links").delete().eq("id", l.id);
+    if (error) toast.error(error.message);
+    else router.refresh();
+  };
+  const signedIn = team.filter(m => m.signedIn).length;
   const Icon = departmentById(id)!.icon;
   const [brand, setBrand] = useState<string>("all");
   const [importing, setImporting] = useState(false);
   const forBrand = (company: string | null) => brand === "all" || !company || company === brand;
 
   // GMX Group tools are group-wide, so they show under every brand.
-  const tools = [...toolsFor(id), ...links.filter(l => l.kind === "web_app").map(l => linkTool(l, id))].filter(x => forBrand(x.company === "gmx" ? null : x.company));
+  const tools = toolsFor(id).filter(x => forBrand(x.company === "gmx" ? null : x.company));
+  // Tools the team added (links of kind "web_app"): their editors can change or remove them.
+  const teamTools = links.filter(l => l.kind === "web_app" && forBrand(l.company_id));
   const docs = links.filter(l => l.kind !== "web_app" && forBrand(l.company_id));
   const books = playbooks.filter(p => forBrand(p.company_id));
 
@@ -93,6 +116,15 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
           <p className="text-gray-500">{deptDescription(t, id)}</p>
         </div>
       </div>
+
+      <EditorsPanel
+        department={id}
+        departmentName={deptName(t, id)}
+        editors={editors}
+        canChoose={canChooseEditors}
+        directory={directory}
+        teamIds={team.map(m => m.personId)}
+      />
 
       <div className="sticky top-16 z-20 -mx-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-gray-200 bg-[#F7F8F7]/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
         <nav aria-label={t.department.jump} className="flex gap-4 text-sm font-bold text-gray-500">
@@ -129,12 +161,36 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
         )}
       </div>
 
-      <Section id="tools" title={t.department.tools}>
-        {tools.length === 0 ? (
+      <Section
+        id="tools"
+        title={t.department.tools}
+        action={canEditContent && editingTool === null && (
+          <button type="button" onClick={() => setEditingTool("new")} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#009f67] px-4 text-sm font-bold text-white">
+            <Plus className="h-4 w-4" /> {t.department.addTool}
+          </button>
+        )}
+      >
+        {editingTool !== null && (
+          <div className="mb-4">
+            <LinkForm link={editingTool === "new" ? null : editingTool} defaultDept={id} defaultKind="web_app" onDone={() => setEditingTool(null)} />
+          </div>
+        )}
+        {tools.length === 0 && teamTools.length === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-6 text-sm text-gray-500">{t.department.noTools}</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {tools.map(tool => <ToolLink key={tool.href} tool={tool} variant="card" />)}
+            {teamTools.map(l => (
+              <div key={l.id} className="relative">
+                <ToolLink tool={linkTool(l, id)} variant="card" />
+                {me.canEditContent(l.department_id) && (
+                  <span className="absolute bottom-3 right-3 flex gap-0.5 rounded-lg bg-white/90">
+                    <button type="button" onClick={() => setEditingTool(l)} aria-label={t.common.edit} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => removeTool(l)} aria-label={t.common.delete} className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+                  </span>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </Section>
@@ -168,9 +224,16 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
         id="people"
         title={t.department.people}
         action={
-          <Link href={`/people?dept=${id}`} className="flex items-center gap-1.5 text-sm font-bold text-[#00704a] hover:underline">
-            <Network className="h-4 w-4" /> {t.department.openOrgChart}
-          </Link>
+          <span className="flex flex-wrap items-center gap-4">
+            {team.length > 0 && (
+              <span className={`text-sm font-bold ${signedIn === team.length ? "text-[#00704a]" : "text-amber-700"}`}>
+                {fmt(t.department.signedIn, { n: signedIn, total: team.length })}
+              </span>
+            )}
+            <Link href={`/people?dept=${id}`} className="flex items-center gap-1.5 text-sm font-bold text-[#00704a] hover:underline">
+              <Network className="h-4 w-4" /> {t.department.openOrgChart}
+            </Link>
+          </span>
         }
       >
         {team.length === 0 ? (
@@ -189,6 +252,7 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-bold text-gray-900">{p.name}</span>
                     <span className="block truncate text-xs text-gray-500">{p.titles.join(" · ")}{p.team ? ` · ${p.team}` : ""}</span>
+                    {!p.signedIn && <span className="mt-0.5 block text-[11px] font-bold text-amber-700">{t.people.notSignedIn}</span>}
                   </span>
                 </Link>
               </li>
