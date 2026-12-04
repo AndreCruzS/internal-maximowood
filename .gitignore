@@ -44,3 +44,6 @@ next-env.d.ts
 
 # turbo (leftover from previous monorepo tooling)
 .turbo/
+
+# tool requests pulled locally (scripts/tool-request.mjs)
+/tool-requests/

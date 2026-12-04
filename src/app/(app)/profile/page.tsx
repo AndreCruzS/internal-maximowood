@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSupabaseServer } from "@/lib/supabase/server";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { OPEN_STATUSES } from "@/lib/toolRequests";
 import { isAdminUser } from "@/lib/admin";
 import Profile from "@/components/Profile";
 import { PROFILE_COLUMNS } from "@/lib/profile";
@@ -26,6 +28,11 @@ export default async function ProfilePage({
   );
   // What's been sent to me to read (SOPs, policies, documents), with who sent it.
   const [todos, people] = await Promise.all([supabase!.rpc("my_playbook_todos"), supabase!.from("people").select("id, full_name")]);
+  // Admins: the tool request queue (before migration 0046 the table is missing: no card).
+  const queue = isAdmin ? await getSupabaseAdmin()?.from("tool_requests").select("status").in("status", OPEN_STATUSES) : null;
+  const toolRequests = queue && !queue.error
+    ? { open: (queue.data ?? []).length, fresh: ((queue.data ?? []) as { status: string }[]).filter(r => r.status === "new").length }
+    : null;
   const names = Object.fromEntries(((people.data as { id: string; full_name: string }[] | null) ?? []).map(p => [p.id, p.full_name]));
   const positions = ((person as { positions?: { department_id: string | null; sort: number }[] } | null)?.positions ?? []).sort((a, b) => a.sort - b.sort);
 
@@ -36,6 +43,7 @@ export default async function ProfilePage({
       department={positions[0]?.department_id ?? null}
       todos={(todos.data as PlaybookTodo[] | null) ?? []}
       names={names}
+      toolRequests={toolRequests}
       account={{
         id: user.id,
         email: user.email ?? "",

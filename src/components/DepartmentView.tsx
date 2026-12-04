@@ -3,11 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AppWindow, Network, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { AppWindow, FileCode2, Network, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/components/MeProvider";
 import EditorsPanel, { type Editor } from "@/components/department/EditorsPanel";
+import AddToolChooser from "@/components/department/AddToolChooser";
+import HtmlToolForm from "@/components/department/HtmlToolForm";
+import { HTML_TOOL_BUCKET } from "@/lib/htmlTools";
 import { fmt } from "@/lib/i18n/locale";
 import { COMPANIES, companyColor, departmentById, toolsFor, type CompanyId, type DepartmentId, type Tool } from "@/lib/intranet";
 import { useI18n } from "@/components/I18nProvider";
@@ -35,15 +38,15 @@ function Section({ id, title, action, children }: { id: string; title: string; a
 
 const initials = (n: string) => n.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase()).join("");
 
-/** Team-added web apps (links of kind "web_app") shown as tool cards. */
+/** Team-added tools (links of kind "web_app") shown as tool cards. Uploaded HTML tools open in the intranet. */
 const linkTool = (l: LinkRow, department: DepartmentId): Tool => ({
   name: l.title,
   description: l.description,
-  icon: AppWindow,
+  icon: l.html_path ? FileCode2 : AppWindow,
   href: l.url,
   department,
   company: (l.company_id ?? "gmx") as CompanyId,
-  external: true,
+  external: !l.url.startsWith("/"),
 });
 
 /**
@@ -68,13 +71,16 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
   const me = useMe();
   const router = useRouter();
   const canEditContent = me.canEditContent(id);
-  const [editingTool, setEditingTool] = useState<Partial<LinkRow> | "new" | null>(null);
+  // "choose" shows the three ways to add a tool; "link" / "html" the form for a new one; a row edits it.
+  const [editingTool, setEditingTool] = useState<Partial<LinkRow> | "choose" | "link" | "html" | null>(null);
+  const editingRow = typeof editingTool === "object" ? editingTool : null;
   const removeTool = async (l: LinkRow) => {
     const supabase = getSupabase();
     if (!supabase || !window.confirm(t.common.confirmDelete)) return;
     const { error } = await supabase.from("links").delete().eq("id", l.id);
-    if (error) toast.error(error.message);
-    else router.refresh();
+    if (error) return toast.error(error.message);
+    if (l.html_path) await supabase.storage.from(HTML_TOOL_BUCKET).remove([l.html_path]);
+    router.refresh();
   };
   const signedIn = team.filter(m => m.signedIn).length;
   const Icon = departmentById(id)!.icon;
@@ -165,14 +171,20 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
         id="tools"
         title={t.department.tools}
         action={canEditContent && editingTool === null && (
-          <button type="button" onClick={() => setEditingTool("new")} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#009f67] px-4 text-sm font-bold text-white">
+          <button type="button" onClick={() => setEditingTool("choose")} className="flex h-9 items-center gap-1.5 rounded-lg bg-[#009f67] px-4 text-sm font-bold text-white">
             <Plus className="h-4 w-4" /> {t.department.addTool}
           </button>
         )}
       >
         {editingTool !== null && (
           <div className="mb-4">
-            <LinkForm link={editingTool === "new" ? null : editingTool} defaultDept={id} defaultKind="web_app" onDone={() => setEditingTool(null)} />
+            {editingTool === "choose" ? (
+              <AddToolChooser department={id} departmentName={deptName(t, id)} onChoose={setEditingTool} onClose={() => setEditingTool(null)} />
+            ) : editingTool === "html" || editingRow?.html_path ? (
+              <HtmlToolForm link={editingRow} department={id} onDone={() => setEditingTool(null)} />
+            ) : (
+              <LinkForm link={editingRow} defaultDept={id} defaultKind="web_app" onDone={() => setEditingTool(null)} />
+            )}
           </div>
         )}
         {tools.length === 0 && teamTools.length === 0 ? (

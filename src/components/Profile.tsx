@@ -20,6 +20,7 @@ import type { Person } from "@/components/PeopleView";
 import { useI18n } from "@/components/I18nProvider";
 import { sendJson } from "@/lib/api";
 import HubSpotAdmin from "@/components/hubspot/HubSpotAdmin";
+import ToolRequestsAdminCard from "@/components/toolRequests/ToolRequestsAdminCard";
 import { PlaybookTodos } from "@/components/home/HomeBanners";
 import type { PlaybookTodo } from "@/server/intranet";
 
@@ -154,12 +155,14 @@ function AccountCard({ account }: { account: ProfileAccount }) {
 // ── Quotes ───────────────────────────────────────────────────────────────────
 export type ProfileTab = "profile" | "admin";
 
-export default function Profile({ account, initialTab, person, department, todos, names }: {
+export default function Profile({ account, initialTab, person, department, todos, names, toolRequests }: {
   account: ProfileAccount;
   /** Assigned to me (SOPs, policies, documents) and policies to confirm again. */
   todos: PlaybookTodo[];
   names: Record<string, string>;
   initialTab: ProfileTab;
+  /** Admins: open tool requests, and how many of them are new. */
+  toolRequests?: { open: number; fresh: number } | null;
   person: (MyPerson & Person) | null;
   department: string | null;
 }) {
@@ -215,6 +218,7 @@ export default function Profile({ account, initialTab, person, department, todos
 
       {tab === "admin" && account.isAdmin ? (
         <>
+          {toolRequests && <ToolRequestsAdminCard open={toolRequests.open} fresh={toolRequests.fresh} />}
           <AdminUsers />
           <HubSpotAdmin />
         </>

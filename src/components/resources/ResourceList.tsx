@@ -12,6 +12,7 @@ import AssignLinkDialog from "@/components/playbooks/AssignLinkDialog";
 import { COMPANIES, DEPARTMENTS, companyName, type CompanyId } from "@/lib/intranet";
 import { LOCALES, LOCALE_NAMES, fmt } from "@/lib/i18n/locale";
 import { deptName } from "@/lib/i18n/text";
+import { HTML_TOOL_BUCKET } from "@/lib/htmlTools";
 
 export type LinkRow = {
   id: string;
@@ -27,6 +28,8 @@ export type LinkRow = {
   sort: number;
   owner_id: string | null;
   reviewed_at: string | null;
+  /** Uploaded HTML tool (0046): the file in the department-tools bucket; url is then the in-app page. */
+  html_path?: string | null;
 };
 
 export const LINK_KINDS = ["web_app", "doc", "sheet", "slides", "pdf", "folder", "form", "video", "brand_kit", "other"] as const;
@@ -139,8 +142,9 @@ export default function ResourceList({ links, owners, department, compact, canAs
     const supabase = getSupabase();
     if (!supabase || !window.confirm(t.common.confirmDelete)) return;
     const { error } = await supabase.from("links").delete().eq("id", l.id);
-    if (error) toast.error(error.message);
-    else router.refresh();
+    if (error) return toast.error(error.message);
+    if (l.html_path) await supabase.storage.from(HTML_TOOL_BUCKET).remove([l.html_path]);
+    router.refresh();
   };
 
   return (
@@ -189,7 +193,7 @@ export default function ResourceList({ links, owners, department, compact, canAs
             return (
               <li key={l.id} className="group flex items-start gap-3 px-4 py-3">
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e6f6f0]"><Icon className="h-4 w-4 text-[#00704a]" /></span>
-                <a href={l.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1">
+                <a href={l.url} {...(l.url.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 font-bold text-gray-900 group-hover:text-[#00704a]">
                     <span className="truncate">{l.title}</span> <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-gray-300" />
                   </span>
@@ -205,14 +209,15 @@ export default function ResourceList({ links, owners, department, compact, canAs
                   </span>
                 </a>
                 <span className="flex shrink-0 items-center gap-0.5">
-                  <StarButton title={l.title} href={l.url} external />
+                  <StarButton title={l.title} href={l.url} external={!l.url.startsWith("/")} />
                   {mayAssign(l) && (
                     <button type="button" onClick={() => setAssigning(l)} title={t.sop.assign} aria-label={t.sop.assign} className="rounded p-1 text-gray-300 hover:bg-gray-100 hover:text-[#00704a]"><Send className="h-4 w-4" /></button>
                   )}
                   {manage && (
                     <>
                       <button type="button" onClick={() => reviewed(l)} title={t.resources.markReviewed} aria-label={t.resources.markReviewed} className="rounded p-1 text-gray-300 hover:bg-gray-100 hover:text-[#00704a]"><BadgeCheck className="h-4 w-4" /></button>
-                      <button type="button" onClick={() => setEditing(l)} aria-label={t.common.edit} className="rounded p-1 text-gray-300 hover:bg-gray-100 hover:text-gray-600"><Pencil className="h-4 w-4" /></button>
+                      {/* Uploaded HTML tools are edited from their department's Tools section. */}
+                      {!l.html_path && <button type="button" onClick={() => setEditing(l)} aria-label={t.common.edit} className="rounded p-1 text-gray-300 hover:bg-gray-100 hover:text-gray-600"><Pencil className="h-4 w-4" /></button>}
                       <button type="button" onClick={() => remove(l)} aria-label={t.common.delete} className="rounded p-1 text-gray-300 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
                     </>
                   )}

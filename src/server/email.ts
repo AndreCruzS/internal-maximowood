@@ -30,7 +30,8 @@ export type EmailKind =
   | "time_off_request" | "time_off_decision"
   | "vendor_submitted" | "vendor_approval" | "vendor_decision" | "vendor_registered"
   | "vendor_review_due" | "vendor_suspended"
-  | "login_code";
+  | "login_code"
+  | "tool_request_submitted" | "tool_request_status";
 
 /** A stable uuid for "this email about this thing" (e.g. a request + its new status), so it's only sent once. */
 export function emailRef(...parts: string[]): string {
