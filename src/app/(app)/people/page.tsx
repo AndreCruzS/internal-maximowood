@@ -25,7 +25,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     ),
     selectCompat(
       cols => supabase.from("positions").select(cols).order("sort"),
-      "id, person_id, title, department_id, team, reports_to, sort, level, placeholder, reports_to_leadership", // 0048, 0050
+      "id, person_id, title, department_id, team, reports_to, sort, level, placeholder, reports_to_leadership, leadership_group", // 0048, 0050, 0051
       "id, person_id, title, department_id, team, reports_to, sort, level",
     ),
   ]);

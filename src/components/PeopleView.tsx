@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Network, Search, Users } from "lucide-react";
+import { GitBranch, Network, Search, Users } from "lucide-react";
 import { COMPANIES, DEPARTMENTS, officeById } from "@/lib/intranet";
 import { useI18n } from "@/components/I18nProvider";
 import { plural } from "@/lib/i18n/dictionaries";
@@ -10,6 +10,7 @@ import { deptName as deptNameT } from "@/lib/i18n/text";
 import MyEntry from "@/components/MyEntry";
 import OrgChart from "@/components/OrgChart";
 import PersonPanel from "@/components/people/PersonPanel";
+import ReportingLines from "@/components/people/ReportingLines";
 
 export type Person = {
   id: string;
@@ -56,6 +57,8 @@ export type Position = {
   placeholder?: boolean;
   /** Answers to the partners / C-levels together, not one person (migration 0050). */
   reports_to_leadership?: boolean;
+  /** One of the partners people report to together; drawn in one band (migration 0051). */
+  leadership_group?: boolean;
 };
 
 const initials = (name: string) =>
@@ -91,7 +94,7 @@ export default function PeopleView({ people, positions, me, isAdmin, error, init
 }) {
   const { t } = useI18n();
   const deptName = (id: string | null) => deptNameT(t, id);
-  const [tab, setTab] = useState<"directory" | "chart">("chart");
+  const [tab, setTab] = useState<"directory" | "chart" | "lines">("chart");
   const [openPos, setOpenPos] = useState<Position | null>(() =>
     initialPerson ? (positions.filter(x => x.person_id === initialPerson).sort((a, b) => a.sort - b.sort)[0] ?? null) : null,
   );
@@ -123,7 +126,7 @@ export default function PeopleView({ people, positions, me, isAdmin, error, init
           <p className="text-gray-500">{plural(t.people, "count", people.length)}</p>
         </div>
         <div className="flex rounded-lg border border-gray-200 bg-white p-0.5 text-sm font-bold">
-          {([["chart", t.people.orgChart, Network], ["directory", t.people.directory, Users]] as const).map(([id, label, Icon]) => (
+          {([["chart", t.people.orgChart, Network], ["directory", t.people.directory, Users], ...(isAdmin ? ([["lines", t.reportingLines.tab, GitBranch]] as const) : [])] as const).map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
@@ -165,7 +168,9 @@ export default function PeopleView({ people, positions, me, isAdmin, error, init
 
       {openPos && <PersonPanel position={openPos} people={people} positions={positions} isAdmin={isAdmin} onSelect={setOpenPos} onClose={() => setOpenPos(null)} />}
 
-      {tab === "chart" ? (
+      {tab === "lines" && isAdmin ? (
+        <ReportingLines people={people} positions={positions} dept={dept} />
+      ) : tab === "chart" ? (
         <OrgChart people={people} positions={positions} dept={dept} isAdmin={isAdmin} />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

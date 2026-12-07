@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Building2, ChevronDown, ChevronUp, Maximize2, Minus, Plus } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
 import { fmt } from "@/lib/i18n/locale";
@@ -17,7 +17,11 @@ const ROW = 244; // li padding 28 + ul padding 28 + photo overhang 32 + card 156
 
 /** People not placed yet (W2 roster, migration 0048), one collapsible card per company. */
 type Group = { key: string; label: string; members: Position[]; level: number };
-type Tree = { children: Map<string, Position[]>; roots: Position[]; groups: Group[]; base: number };
+/**
+ * `band`: the partners people report to together (leadership_group), drawn in one band; `shared`: the
+ * positions that report to them together, hung under the band (migration 0051).
+ */
+type Tree = { children: Map<string, Position[]>; roots: Position[]; groups: Group[]; band: Position[]; shared: Position[]; base: number };
 
 /** Whale-style org chart: top-down cards, collapsible branches, zoom/pan canvas, detail panel. */
 export default function OrgChart({ people, positions, dept, isAdmin = false }: { people: Person[]; positions: Position[]; dept: string; isAdmin?: boolean }) {
@@ -35,7 +39,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
     const scope = positions.filter(p => dept === "all" || p.department_id === dept);
     const ids = new Set(scope.map(p => p.id));
     const children = new Map<string, Position[]>();
-    const roots: Position[] = [];
+    let roots: Position[] = [];
     const byGroup = new Map<string, Position[]>();
     const managers = new Set(scope.map(p => p.reports_to));
     for (const p of scope) {
@@ -53,7 +57,10 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
     // then every C-level on one row, every director on the next, and so on.
     roots.sort((a, b) => levelOf(a) - levelOf(b) || Number(!!a.department_id) - Number(!!b.department_id) || a.sort - b.sort);
     for (const list of children.values()) list.sort((a, b) => a.sort - b.sort);
-    return { children, roots, groups, base: Math.min(...roots.map(levelOf), ...groups.map(g => g.level)) };
+    const band = roots.filter(p => p.leadership_group);
+    const shared = band.length ? roots.filter(p => p.reports_to_leadership && !p.leadership_group) : [];
+    if (shared.length) roots = roots.filter(p => !shared.includes(p));
+    return { children, roots, groups, band: shared.length ? band : [], shared, base: Math.min(...roots.map(levelOf), ...groups.map(g => g.level)) };
   }, [positions, dept]);
 
   // Collapsed branches: everything deeper than DEFAULT_DEPTH starts collapsed.
@@ -65,6 +72,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
       kids.forEach(k => walk(k, depth + 1));
     };
     tree.roots.forEach(r => walk(r, 1));
+    tree.shared.forEach(r => walk(r, 2));
     tree.groups.forEach(g => out.add(g.key));
     return out;
   }, [tree]);
@@ -146,7 +154,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
         {deptTeam(p.department_id, p.team)}
       </span>
       {!person.user_id && <span className="mt-1 block text-[10px] text-gray-400">{t.people.notSignedIn}</span>}
-      {p.reports_to_leadership && !p.reports_to && (
+      {p.reports_to_leadership && !p.reports_to && !tree.shared.includes(p) && (
         <span className="absolute right-2 top-2 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500" title={t.people.cLevel}>↑ {t.people.cLevelShort}</span>
       )}
       <span className="absolute inset-x-0 bottom-0 h-1 rounded-b-[10px]" style={{ background: color }} />
@@ -188,7 +196,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
     return (
       <li key={p.id}>
         {gapLine(level - parentLevel - 1)}
-        <div className="relative pt-8">
+        <div className="relative pt-8" data-band={tree.band.includes(p) || undefined}>
           {box(p, person, color)}
           {kids.length > 0 && toggleButton(p.id, kids.length, person.full_name, color)}
         </div>
@@ -196,6 +204,69 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
       </li>
     );
   };
+
+  /** The level of the band's row, so what hangs under it lines up by level. */
+  const bandLevel = tree.band.length ? Math.min(...tree.band.map(levelOf)) : 1;
+  const bandNames = tree.band.map(b => (peopleById.get(b.person_id)?.full_name ?? "").split(/\s+/)[0]).join(" · ");
+
+  /** The connector under the band: whoever reports to the partners together. */
+  const together = () => (
+    <li key="__together__">
+      {gapLine(bandLevel - tree.base)}
+      <div className="relative pt-8" data-band>
+        <div className="flex h-[156px] w-40 items-end justify-center pb-4">
+          <span className="rounded-full border-2 border-[#009f67]/50 bg-white px-3 py-1 text-xs font-black text-[#00704a]" title={bandNames}>
+            {t.people.together}
+          </span>
+        </div>
+      </div>
+      <ul>{tree.shared.map(s => card(s, bandLevel))}</ul>
+    </li>
+  );
+
+  /** Top row: the band members side by side, with the "together" connector among them. */
+  const rootItems = () => {
+    const out: ReactNode[] = [];
+    let placed = false;
+    for (const r of tree.roots) {
+      if (!tree.band.includes(r)) out.push(card(r, tree.base - 1));
+      else if (!placed) {
+        placed = true;
+        tree.band.forEach((b, i) => {
+          out.push(card(b, tree.base - 1));
+          if (i === Math.floor((tree.band.length - 1) / 2)) out.push(together());
+        });
+      }
+    }
+    return out;
+  };
+
+  // The band: one shaded box around the partners and the connector, measured after layout.
+  const bandBox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = bandBox.current;
+    const cv = canvas.current;
+    if (!box || !cv) return;
+    const els = [...cv.querySelectorAll<HTMLElement>("[data-band]")];
+    if (!els.length) {
+      box.style.display = "none";
+      return;
+    }
+    const c = cv.getBoundingClientRect();
+    const rects = els.map(e => e.getBoundingClientRect());
+    const s = view.scale;
+    const left = Math.min(...rects.map(r => r.left));
+    const top = Math.min(...rects.map(r => r.top));
+    const right = Math.max(...rects.map(r => r.right));
+    const bottom = Math.max(...rects.map(r => r.bottom));
+    Object.assign(box.style, {
+      display: "block",
+      left: `${(left - c.left) / s - 20}px`,
+      top: `${(top - c.top) / s - 26}px`,
+      width: `${(right - left) / s + 40}px`,
+      height: `${(bottom - top) / s + 40}px`,
+    });
+  });
 
   /** A company's people who aren't placed yet: one card that opens to a grid of them. */
   const groupCard = (g: Group, parentLevel: number) => {
@@ -272,7 +343,10 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
           setTimeout(() => (drag.current = null), 0);
         }}
       >
-        <div ref={canvas} className="orgchart inline-block origin-top-left px-6 pb-10" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
+        <div ref={canvas} className="orgchart relative inline-block origin-top-left px-6 pb-10" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
+          <div ref={bandBox} aria-hidden className="pointer-events-none absolute hidden rounded-3xl border-2 border-dashed border-[#009f67]/40 bg-[#009f67]/[0.06]">
+            <span className="absolute left-4 top-1.5 text-[11px] font-black uppercase tracking-widest text-[#00704a]/70">{bandNames}</span>
+          </div>
           {tree.roots.length + tree.groups.length === 0 ? (
             <p className="p-10 text-sm text-gray-500">{t.people.noOne}</p>
           ) : (
@@ -283,7 +357,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
                   <img src="/brand/gmx-logo-color.png" alt="GMX Group" className="mx-auto h-8 w-auto" />
                 </div>
                 <ul>
-                  {tree.roots.map(r => card(r, tree.base - 1))}
+                  {rootItems()}
                   {tree.groups.map(g => groupCard(g, tree.base - 1))}
                 </ul>
               </li>

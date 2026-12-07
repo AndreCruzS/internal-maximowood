@@ -17,7 +17,7 @@ const label = "mb-1 block text-[11px] font-bold text-gray-500";
 /** "C-level / partners, together" (migration 0050). */
 const CLEVEL = "__clevel__";
 
-type Draft = { title: string; department_id: string; team: string; reports_to: string; level: string };
+type Draft = { title: string; department_id: string; team: string; reports_to: string; level: string; leadership_group: boolean };
 
 /** Admins only: edit someone's positions — title, department, team, who they report to and level. */
 export default function OrgAdmin({ person, people, positions }: { person: Person; people: Person[]; positions: Position[] }) {
@@ -79,6 +79,7 @@ function PositionForm({ person, position, people, positions, onDone }: {
     team: position?.team ?? "",
     reports_to: position?.reports_to ?? (position?.reports_to_leadership ? CLEVEL : ""),
     level: position?.level ? String(position.level) : "",
+    leadership_group: !!position?.leadership_group,
   });
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD(x => ({ ...x, [k]: e.target.value }));
   const names = useMemo(() => new Map(people.map(p => [p.id, p.full_name])), [people]);
@@ -105,6 +106,7 @@ function PositionForm({ person, position, people, positions, onDone }: {
       team: d.team.trim() || null,
       reports_to: d.reports_to && d.reports_to !== CLEVEL ? d.reports_to : null,
       reports_to_leadership: d.reports_to === CLEVEL,
+      leadership_group: d.leadership_group,
       level: d.level ? Number(d.level) : null,
     };
     setBusy(true);
@@ -177,6 +179,12 @@ function PositionForm({ person, position, people, positions, onDone }: {
         </select>
         <p className="mt-1 text-[11px] text-gray-500">{o.levelHint}</p>
       </div>
+      {!d.department_id && (
+        <label className="flex items-start gap-2 text-sm text-gray-700">
+          <input type="checkbox" checked={d.leadership_group} onChange={e => setD(x => ({ ...x, leadership_group: e.target.checked }))} className="mt-0.5 accent-[#009f67]" />
+          <span>{o.leadershipGroup}<span className="block text-[11px] text-gray-500">{o.leadershipGroupHint}</span></span>
+        </label>
+      )}
       {wrongWay && (
         <p className="flex gap-1.5 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
