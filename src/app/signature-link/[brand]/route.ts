@@ -22,7 +22,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ bra
   const base = signaturePublicBase();
   if (base) {
     try {
-      const r = await fetch(`${base}campaigns/manifest.json`, { cache: "no-store" });
+      const r = await fetch(`${base}campaigns/manifest.json`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
       const link = r.ok ? (await r.json())?.brands?.[brand]?.link : null;
       if (typeof link === "string" && /^https:\/\/[^\s]+$/i.test(link)) target = link;
     } catch {

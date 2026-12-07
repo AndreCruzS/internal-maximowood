@@ -57,6 +57,11 @@ describe("checkSharedFiles (managers)", () => {
       { path: "campaigns/manifest.json", b64: json({ brands: {} }) },
     ]);
     expect(out.map(f => f.cacheControl)).toEqual(["300", "31536000", "31536000", "0", "0"]);
+    expect(out[1].contentType).toBe("text/plain");   // designs are never served as a web page
+  });
+  it("refuses web pages and files the hub no longer uses", () => {
+    expect(errCode(() => checkSharedFiles([{ path: "go/gmx/index.html", b64: b64(Buffer.from("<script>")) }]))).toBe("bad-request");
+    expect(errCode(() => checkSharedFiles([{ path: "README.md", b64: b64(Buffer.from("x")) }]))).toBe("bad-request");
   });
   it("refuses anything else", () => {
     expect(errCode(() => checkSharedFiles([{ path: "signatures/gmx/x/contact.png", b64: b64(png(622, 276)) }]))).toBe("bad-request");

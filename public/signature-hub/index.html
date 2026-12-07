@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1nCNp5e78Su6I+2Dw3P3CvhVztjkTJD/XOoV9K/jEos=' 'sha256-vxmP6jREE59jM/gAJyLUsBKK0OK8cH3tK0aJkkJ8OxU=' 'sha256-swmHwt1twSgMQT3++ajeUg5CQr17Yw8/nHanut2fk+Y=' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; font-src data:; img-src 'self' data: blob: https://*.github.io https://*.supabase.co; connect-src 'self' https://api.github.com https://*.github.io https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://gmail.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1nCNp5e78Su6I+2Dw3P3CvhVztjkTJD/XOoV9K/jEos=' 'sha256-vxmP6jREE59jM/gAJyLUsBKK0OK8cH3tK0aJkkJ8OxU=' 'sha256-vBho/0wW5Lr9oMOsqFKW9rBVweDMT7lWr75ETVf78iw=' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; font-src data:; img-src 'self' data: blob: https://*.github.io https://*.supabase.co; connect-src 'self' https://api.github.com https://*.github.io https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://gmail.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MAXIMO WOOD — Email Signature Hub</title>
@@ -400,7 +400,12 @@
   body:not(.no-design) .nodesign-only{display:none!important}
   .brand-toggle button[hidden]{display:none}
   .tpl-shell{width:100%;max-width:var(--sig-max);margin-top:38px;border-radius:16px;box-shadow:var(--card-shadow);background:#fff;padding:28px;overflow:auto;color:#000}
-  .tpl-preview{font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:normal;text-align:left}
+  .tpl-preview{font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:normal;text-align:left;contain:paint;overflow:hidden}   /* a design can't paint outside its box */
+  .photo-rules-depts label{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;cursor:pointer}
+  .photo-rules-pick{display:flex;gap:8px}
+  .photo-rules-pick select{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--btn-bg,#fff);color:inherit;font:inherit;font-size:13px}
+  .photo-rules-people{list-style:none;padding:0;margin:8px 0 16px;font-size:13px}
+  .photo-rules-people li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
   .tpl-preview img{max-width:none}
   .tpl-draft{display:inline-block;margin-bottom:14px;padding:4px 10px;border-radius:999px;background:#fff3c4;color:#5c4400;font:700 11px/1.4 Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
   .nodesign-box{width:100%;max-width:var(--sig-max);margin-top:38px;border-radius:16px;border:1px dashed var(--line-2);padding:48px 32px;text-align:center;color:var(--muted);font-size:14px}
@@ -463,7 +468,7 @@
       <b><span class="design-brand">This brand</span> has no signature design yet.</b><br>
       People don't see this brand until a design is published. Upload one in <b>Signature design</b> (admin settings).
     </div>
-    <div class="stage-foot">
+    <div class="stage-foot canvas-only">
       <span class="hint" id="stage-hint">Drag the photo to reposition it · use the zoom slider to resize</span>
     </div>
   </main>
@@ -523,6 +528,18 @@
       <p class="subtle">Write the signature as plain e-mail HTML (tables and inline styles; no scripts, forms or &lt;style&gt; blocks). Images: absolute <b>https</b> links, or pick the image files together with the HTML and use their file names in <b>src</b>. Fields filled in for each person:</p>
       <p class="subtle design-fields" id="design-fields"></p>
       <p class="subtle">To hide part of the design when a field is empty, add <b>data-if="field"</b> to it, e.g. <b>&lt;td data-if="facebook"&gt;</b>.</p>
+    </div>
+
+    <div class="section" id="photo-rules-section" hidden>
+      <h2>Profile photo access</h2>
+      <p class="subtle" style="margin-top:0">Who can add their own photo to the signature. Everyone else uses the brand image and doesn't see the photo option. Only intranet admins see and change this.</p>
+      <div class="lab">Departments</div>
+      <div class="photo-rules-depts" id="photo-rules-depts"></div>
+      <div class="field" style="margin-top:14px"><label class="lab" for="photo-rules-person">Also allowed: people</label>
+        <div class="photo-rules-pick"><select id="photo-rules-person"></select><button type="button" class="btn sm" id="photo-rules-add">Add</button></div></div>
+      <ul class="photo-rules-people" id="photo-rules-people"></ul>
+      <button class="primary" id="photo-rules-save">Save photo access</button>
+      <div class="filemeta" id="photo-rules-status" role="status"></div>
     </div>
 
     <div class="section canvas-only">
@@ -701,13 +718,10 @@ window.MW_DEFAULTS={
 </script>
 <script>
 "use strict";
-/* Snapshot of this page's own source, taken before any script changes the DOM.
-   Admin → "Download updated hub" writes it back out with new settings in #hub-config. */
-const HUB_SOURCE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 let HUB_CONFIG = {brands:{}};
 try{ HUB_CONFIG = JSON.parse(document.getElementById("hub-config").textContent) || HUB_CONFIG; }catch(e){}
 try{ if(HUB_CONFIG.baseUrl) document.getElementById("f-baseurl").value = HUB_CONFIG.baseUrl; }catch(e){}
-// hide the preview until it's ready to fade in (added after the snapshot so saved hubs stay clean)
+// hide the preview until it's ready to fade in
 document.documentElement.classList.add("js-boot");
 setTimeout(()=>document.documentElement.classList.remove("js-boot"),4000);
 /* ============================================================
@@ -1066,7 +1080,7 @@ cv.addEventListener("pointermove",e=>{
   F[drag.key].offY = drag.oy + (p.y-drag.y);
   draw();
 });
-function endDrag(e){ if(drag && e.pointerId===drag.id){ if(drag.key==="banner"){ bannerTouched(); markDirty(); } drag=null; cv.style.cursor="grab"; } }
+function endDrag(e){ if(drag && e.pointerId===drag.id){ if(drag.key==="banner") bannerTouched(); drag=null; cv.style.cursor="grab"; } }
 cv.addEventListener("pointerup",endDrag);
 cv.addEventListener("pointercancel",endDrag);
 
@@ -1299,7 +1313,7 @@ function toast(msg){
 }
 /* ---------- modal ---------- */
 const baseEl=document.getElementById("f-baseurl");
-// the Base URL always comes from the hub config; an admin's edit lives only in this page until "Download updated hub"
+// the Base URL comes from the hub config (or the intranet); an admin's edit here lasts only until the page reloads
 try{ localStorage.removeItem("mw-sig-base"); }catch(e){}   // older versions persisted an override here
 function getBase(){
   let b=(baseEl.value||"").trim();
@@ -1405,7 +1419,8 @@ async function readRepoJSON(base, path){
     const r=await fetch(base+path+"?t="+Date.now(),{cache:"no-store"});
     if(r.status===400||r.status===404) return null;
     if(!r.ok) throw Object.assign(new Error("Couldn't read "+path+" (HTTP "+r.status+")."),{status:r.status});
-    try{ return await r.json(); }catch(e){ console.warn(path+" is not valid JSON; rebuilding it."); return null; }
+    // a broken file must not be "rebuilt" from nothing: that would drop every other brand's entry
+    try{ return await r.json(); }catch(e){ throw new Error(path+" in the storage is not valid JSON. Ask IT to check it before publishing again."); }
   }
   let r;
   try{ r=await gh(repoOf(base)+"/contents/"+path); }
@@ -1499,7 +1514,8 @@ async function campaignFiles(brands, base){
     const {bytes, link, source, crop}=bannerFor(b);
     files.push({path:campaignPath(b), bytes});
     files.push({path:"campaigns/"+b+"/archive/"+ver+".jpg", bytes});
-    files.push({path:"go/"+b+"/index.html", bytes:textBytes(redirectPage(link, THEMES[b].label))});
+    // the intranet redirects /signature-link/<brand> itself (its storage never serves web pages)
+    if(!INTRANET) files.push({path:"go/"+b+"/index.html", bytes:textBytes(redirectPage(link, THEMES[b].label))});
     files.push({path:defaultProfilePath(b), bytes:defaultProfileFor(b)});
     let sourcePath=null;
     if(source){
@@ -1511,19 +1527,20 @@ async function campaignFiles(brands, base){
   }
   man.updated=now;
   files.push({path:"campaigns/manifest.json", bytes:textBytes(JSON.stringify(man,null,2)+"\n")});
-  files.push({path:"README.md", bytes:textBytes(REPO_README)});
+  if(!INTRANET) files.push({path:"README.md", bytes:textBytes(REPO_README)});   // explains the GitHub repository
   return {files, ver, sources};
 }
-async function waitForManifest(base, brands, ver, onTick){
+/** Polls a published JSON file (up to 4 minutes) until ready(json) is true. */
+async function waitForJSON(url, ready, onTick){
   for(let i=0;i<48;i++){
     onTick && onTick(i*5);
-    try{
-      const r=await fetch(base+"campaigns/manifest.json?t="+Date.now(),{cache:"no-store"});
-      if(r.ok){ const m=await r.json(); if(brands.every(b=>m.brands&&m.brands[b]&&m.brands[b].version===ver)) return true; }
-    }catch(e){}
+    try{ const r=await fetch(url+"?t="+Date.now(),{cache:"no-store"}); if(r.ok && ready(await r.json())) return true; }catch(e){}
     await new Promise(r=>setTimeout(r,5000));
   }
   return false;
+}
+function waitForManifest(base, brands, ver, onTick){
+  return waitForJSON(base+"campaigns/manifest.json", m=>brands.every(b=>m.brands&&m.brands[b]&&m.brands[b].version===ver), onTick);
 }
 
 /* ---------- publishing service (Apps Script) ----------
@@ -1705,6 +1722,7 @@ function setAdmin(on){
   document.body.classList.toggle("is-admin",on);
   if(!INTRANET){ try{ if(on) sessionStorage.setItem(ADM_SESSION,"1"); else sessionStorage.removeItem(ADM_SESSION); }catch(e){} }
   adminBtn.textContent=on?"Admin · Log out":"Admin";
+  if(!on){ try{ dropDesignDraft(); }catch(e){} }   // an unpublished design draft goes with the admin session
   try{ updatePhotoUI(); }catch(e){}   // not ready yet while the page boots (boot() calls it)
   try{ if(!brandAvailable(BRAND)) switchBrand("maximo"); else { updateDesignChrome(); draw(); } }catch(e){}   // admins see brands without a design
 }
@@ -1813,11 +1831,11 @@ function applyBrandChrome(){
 let pendingBrand=null;   // brand a view transition is about to show (its callback runs a frame later)
 function switchBrand(b, opts){
   if(!THEMES[b] || !SLOT[b] || !brandAvailable(b) || b===(pendingBrand||BRAND) && !(opts&&opts.force)) return;
-  const initial=!!(opts&&opts.initial);
+  const initial=!!(opts&&opts.initial), auto=!!(opts&&opts.auto);   // auto: switched by the hub itself (keeps edits, no animation)
   pendingBrand=b;
   const run=()=>{ if(!initial) stashBrand(); BRAND=b; if(pendingBrand===b) pendingBrand=null; loadSlot(b); syncInputs(); applyBrandChrome(); updatePhotoUI(); draw(); };
   const calm=window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(initial || calm) run();
+  if(initial || auto || calm) run();
   else if(document.startViewTransition) document.startViewTransition(run);   // smooth cross-fade
   else {                                                                     // fallback: fade colours
     document.body.classList.add("theme-fade"); run();
@@ -1826,13 +1844,11 @@ function switchBrand(b, opts){
   try{ localStorage.setItem("sighub-brand", b); }catch(e){}
   try{ history.replaceState(null, "", b!=="maximo" ? "#"+b : location.pathname+location.search); }catch(e){}
 }
-document.querySelectorAll("[data-brand]").forEach(btn=>btn.addEventListener("click",()=>switchBrand(btn.dataset.brand)));
+// a brand picked by hand wins over one the hub was still waiting to switch to (wantedBrand)
+document.querySelectorAll("[data-brand]").forEach(btn=>btn.addEventListener("click",()=>{ wantedBrand=null; switchBrand(btn.dataset.brand); }));
 window.addEventListener("hashchange",()=>switchBrand(brandFromHash()));
 
-/* Admin changes are published live (banners, links, designs): nothing is saved into this file any more. */
-function markDirty(){}
-
-// re-encode an uploaded banner so the hub file stays a sensible size
+// re-encode an uploaded banner's original (max 2400 px) before it is published as the campaign source
 function encodeImage(img, q){
   const MAX=2400, s=Math.min(1, MAX/Math.max(img.naturalWidth,img.naturalHeight));
   const c=document.createElement("canvas");
@@ -1855,7 +1871,7 @@ const TOUR=[
    body:()=>(signInAvailable()&&!account.email?"<p><b>Sign in with Google</b> first — you need it to publish.</p>":"")+"<p>Type your name, position, phone and website. The preview updates as you type.</p>"},
   {sel:'[data-frame="profile"]', place:["left"], title:"Your photo",
    body:"<p><b>Upload</b> a photo, then use <b>Zoom</b> to size it. <b>Reset</b> puts it back in the middle.</p>"},
-  {sel:".canvas-shell", place:["right","bottom","top"], title:"Check the preview",
+  {sel:"main.stage", place:["right","bottom","top"], title:"Check the preview",
    body:()=>"<p>This is exactly what people will see."+(photoAdjustable()?" <b>Drag your photo</b> inside its box to reposition it.":"")+"</p>"},
   {sel:"#export-btn", place:["left","top"], title:"Get your signature",
    body:()=>gmailEnabled()
@@ -2038,11 +2054,11 @@ async function loadLiveCampaigns(){
 const pubsvcEl=document.getElementById("f-pubsvc"), pubkeyEl=document.getElementById("f-pubkey"), pubsvcStatus=document.getElementById("pubsvc-status");
 if(HUB_CONFIG.publisherUrl) pubsvcEl.value=HUB_CONFIG.publisherUrl;
 if(HUB_CONFIG.publisherKey) pubkeyEl.value=HUB_CONFIG.publisherKey;
-[pubsvcEl,pubkeyEl].forEach(el=>el.addEventListener("input",()=>{ markDirty(); signOut(true); }));
+[pubsvcEl,pubkeyEl].forEach(el=>el.addEventListener("input",()=>signOut(true)));
 document.getElementById("pubkey-gen").addEventListener("click",()=>{
   if(pubkeyEl.value && !confirm("Replace the current key? The script's HUB_KEY must then be updated to match.")) return;
   const a=crypto.getRandomValues(new Uint8Array(24));
-  pubkeyEl.value=Array.from(a,x=>x.toString(16).padStart(2,"0")).join(""); markDirty();
+  pubkeyEl.value=Array.from(a,x=>x.toString(16).padStart(2,"0")).join("");
   pubsvcStatus.textContent="New key generated. Copy it into the script's HUB_KEY property, then Test connection."; pubsvcStatus.className="filemeta";
 });
 document.getElementById("pubsvc-test").addEventListener("click",async e=>{
@@ -2056,7 +2072,7 @@ document.getElementById("pubsvc-test").addEventListener("click",async e=>{
     if(!(j.version>=2)) say("Connected, but the script is an older version without sign-in or the photo list. Paste the new Code.gs and deploy a new version.","err");
     else if(!j.signIn) say("Connected, but the script has no GOOGLE_CLIENT_ID property yet, so nobody can publish. Add it, then test again.","err");
     else if(!signInAvailable()) say("✓ Connected. Now add the Google sign-in client ID below — people sign in with it to publish.","ok");
-    else say("✓ Connected. Everyone can now sign in and publish through the service ."+(clientIsProvisional()?" Note: the client ID is still the provisional one.":""),"ok");
+    else say("✓ Connected. Everyone can now sign in and publish through the service."+(clientIsProvisional()?" Note: the client ID is still the provisional one.":""),"ok");
   }
   catch(err){ say("Not working yet: "+serviceHint(err),"err"); }
   finally{ btn.disabled=false; }
@@ -2077,7 +2093,7 @@ const gmailBtn=document.getElementById("gmail-btn");
 function gmailEnabled(){ return /\.apps\.googleusercontent\.com$/.test((gclientEl.value||"").trim()); }
 function clientIsProvisional(){ return /^provisional/i.test((gclientEl.value||"").trim()); }
 function syncGmailUI(){ overlay.querySelector(".modal").classList.toggle("gmail-on", gmailEnabled()); }
-gclientEl.addEventListener("input",()=>{ syncGmailUI(); markDirty(); signOut(true); });
+gclientEl.addEventListener("input",()=>{ syncGmailUI(); signOut(true); });
 syncGmailUI();
 
 /* ---------- Google sign-in & profile photo access ----------
@@ -2087,7 +2103,8 @@ syncGmailUI();
 const account={token:null, exp:0, email:"", photo:false};
 function signInAvailable(){ return !INTRANET && gmailEnabled() && !!serviceUrl() && !!serviceKey(); }
 function accountTokenValid(){ return !!account.token && Date.now()<account.exp; }
-function photoUnlocked(){ return isAdmin() || account.photo; }
+// inside the intranet only its photo rules count (Sales by default); on its own, admins may always add one
+function photoUnlocked(){ return INTRANET ? account.photo : (isAdmin() || account.photo); }
 function photoAdjustable(){ return photoUnlocked() && !!F.profile.user; }
 function exportUsesPhoto(){ return photoAdjustable() && !!F.profile.img; }
 function signInMessage(e){
@@ -2195,7 +2212,7 @@ async function addToGmail(){
   if(!lastHTML||!signatureLive) return;
   if(location.protocol!=="https:" && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){
     pubMsg("“Add to my Gmail” works once the hub is opened from its https web address.","err"); return; }
-  if(lastHTML.length>10000){ pubMsg("This signature is too long for Gmail (over 10,000 characters).","err"); return; }
+  if(lastHTML.length>GMAIL_MAX_CHARS){ pubMsg("This signature is too long for Gmail (over 10,000 characters).","err"); return; }
   gmailBtn.disabled=true;
   let token=null;
   try{
@@ -2246,12 +2263,12 @@ var designsLoaded=false, wantedBrand=null, designBusy=false;
 var DESIGN_URL_FIELDS=["phone_href","website_href","photo","banner","banner_link","instagram","linkedin","facebook"];
 var DESIGN_FIELDS=["name","position","phone","website"].concat(DESIGN_URL_FIELDS);
 var DESIGN_TAGS=new Set("table thead tbody tfoot tr td th caption colgroup col div span p br a img b strong i em u s small big sup sub font center hr h1 h2 h3 h4 h5 h6 ul ol li blockquote".split(" "));
-var DESIGN_DROP=new Set("script style iframe frame frameset object embed applet form input button select textarea option link meta base svg math template noscript video audio source track canvas title head".split(" "));
+var DESIGN_DROP=new Set("script style iframe frame frameset object embed applet form input button select textarea option link meta base svg math template noscript video audio source track canvas".split(" "));
 var DESIGN_ATTRS=new Set("style width height align valign bgcolor border cellpadding cellspacing role alt title colspan rowspan color face size target href src data-if dir lang".split(" "));
 var DESIGN_PH=/\{\{\s*([a-z_]+)\s*\}\}/g;
 var DESIGN_MAX_IMAGES=20, DESIGN_MAX_IMAGE_BYTES=1024*1024, GMAIL_MAX_CHARS=10000;
 
-const canvasBrand = b => b==="maximo" || b==="gmx";   // brands with a built-in (canvas) design
+function canvasBrand(b){ return b==="maximo" || b==="gmx"; }   // brands with a built-in (canvas) design (a declaration: used before this line runs)
 function brandAvailable(b){ return isAdmin() || canvasBrand(b) || !!(DESIGNS&&DESIGNS[b]); }
 /** canvas = built-in design · tpl = published HTML design · draft = admin previewing a picked file · none = no design yet */
 function designMode(b){
@@ -2287,7 +2304,8 @@ function sanitizeDesign(raw, assetUrl){
             errors.push("Image “"+v.slice(0,80)+"” "+(local?"wasn't picked together with the HTML file.":"must be an https link."));
           }
         }
-        else if(ok && name==="style") ok=!/expression\s*\(|javascript:|@import|behavior\s*:|url\s*\(/i.test(v);
+        // no CSS escapes (\72 = r), no image loads, nothing that can cover the page around the signature
+        else if(ok && name==="style") ok=!/\\|expression\s*\(|javascript:|@import|behavior\s*:|url\s*\(|image-set|image\s*\(|position\s*:\s*(fixed|sticky|absolute)|z-index/i.test(v);
         else if(ok && name==="data-if") ok=DESIGN_FIELDS.includes(v);
         if(!ok){ n.removeAttribute(a.name); removed.add(name==="href"||name==="src" ? name+"=\""+v.slice(0,40)+"\"" : name+"=…"); }
       }
@@ -2446,6 +2464,7 @@ document.getElementById("design-publish-btn").addEventListener("click", async ()
     await commitToRepo(base, files, "Publish "+dr.brand+" signature design "+dr.version);
     DESIGNS[dr.brand]={html:dr.finalHtml, version:dr.version, path:dr.dir+"template.html"};
     if(DESIGN_DRAFT===dr) dropDesignDraft();
+    designBusy=false;   // saved: the buttons don't need to wait for it to go live
     updateDesignChrome(); draw();
     const live=await waitForDesign(base, dr.brand, dr.version, s=>say("Published. Waiting for it to go live… ("+s+"s)"));
     say(live ? "✓ Live. Everyone gets this design the next time they open the hub." : "Published. GitHub Pages is still updating: it can take a few more minutes.","ok");
@@ -2470,16 +2489,8 @@ document.getElementById("design-remove-btn").addEventListener("click", async ()=
   }catch(err){ say("Couldn't remove: "+esc(ghHint(err)),"err"); }
   finally{ designBusy=false; updateDesignAdmin(); }
 });
-async function waitForDesign(base, b, ver, onTick){
-  for(let i=0;i<48;i++){
-    onTick && onTick(i*5);
-    try{
-      const r=await fetch(base+"designs/manifest.json?t="+Date.now(),{cache:"no-store"});
-      if(r.ok){ const m=await r.json(); if(m.designs && m.designs[b] && m.designs[b].version===ver) return true; }
-    }catch(e){}
-    await new Promise(r=>setTimeout(r,5000));
-  }
-  return false;
+function waitForDesign(base, b, ver, onTick){
+  return waitForJSON(base+"designs/manifest.json", m=>!!(m.designs && m.designs[b] && m.designs[b].version===ver), onTick);
 }
 /** Loads the published designs (runs once on start-up). */
 async function loadDesigns(){
@@ -2502,7 +2513,7 @@ async function loadDesigns(){
   designsLoaded=true;
   // a brand someone asked for (#lumber link, intranet profile) that only now has a design
   const want=wantedBrand; wantedBrand=null;
-  if(want && want!==BRAND && brandAvailable(want)) switchBrand(want,{initial:true});
+  if(want && want!==BRAND && brandAvailable(want)) switchBrand(want,{auto:true});
   else { updateDesignChrome(); draw(); }
 }
 
@@ -2620,7 +2631,7 @@ async function boot(){
 
 /* ---------- live settings (settings.json) ----------
    Social links of every brand, published by an admin ("Publish links to everyone") next to the
-   banners and designs. Nothing about them is baked into this file any more. */
+   banners and designs. They override the defaults in hub-config, so changing them needs no new hub file. */
 const SETTINGS_PATH="settings.json";
 var touchedLinks=new Set();   // brands whose links an admin is editing: never overwrite them with the live ones
 async function loadSettings(){
@@ -2647,15 +2658,19 @@ document.getElementById("links-publish-btn").addEventListener("click", async e=>
     stashBrand();
     const cur=(await readRepoJSON(base, SETTINGS_PATH)) || {};
     const out={version:1, updated:new Date().toISOString(), brands:Object.assign({}, cur.brands)};
+    // only https web addresses are loaded back (see loadSettings): upgrade http, refuse anything else
+    const web=u=>{ u=href(u).replace(/^http:\/\//i,"https://");
+      if(u && !/^https:\/\/[^\s"'<>]+$/i.test(u)) throw new Error("“"+u+"” isn't a web address. Use links like https://instagram.com/…");
+      return u; };
     BRANDS.forEach(b=>{
       const l=SLOT[b].links;
-      out.brands[b]=Object.assign({}, out.brands[b], {links:{instagram:href(l.instagram), linkedin:href(l.linkedin), facebook:href(l.facebook)}});
+      out.brands[b]=Object.assign({}, out.brands[b], {links:{instagram:web(l.instagram), linkedin:web(l.linkedin), facebook:web(l.facebook)}});
     });
     await commitToRepo(base, [{path:SETTINGS_PATH, bytes:textBytes(JSON.stringify(out,null,2)+"\n")}], "Update social links");
     touchedLinks.clear();
     say("✓ Published. People get these links the next time they open the hub.","ok");
     toast("Links published");
-  }catch(err){ say("Couldn't publish: "+ghHint(err),"err"); }
+  }catch(err){ say("Couldn't publish: "+(err.status ? ghHint(err) : err.message),"err"); }
   finally{ btn.disabled=false; }
 });
 
@@ -2675,18 +2690,26 @@ if(window.parent!==window){
     if(e.origin!==location.origin || e.source!==window.parent) return;
     const d=e.data; if(!d || d.type!=="intranet-profile") return;
     if(intranetInbox){ const r=intranetInbox; intranetInbox=null; r(d); }
-    else if(INTRANET || !d.config) applyIntranetProfile(d);   // later updates
+    else if(!INTRANET && d.config) lateIntranet(d);   // answered after boot() stopped waiting
+    else applyIntranetProfile(d);                    // later updates
   });
 }
-/** Asks the intranet for the person and set-up; null when the hub runs on its own (or nobody answers). */
+/** Asks the intranet for the person and set-up; null when the hub runs on its own (or nobody answers in time). */
 function intranetMessage(){
   if(window.parent===window) return intranetFirst;
   window.parent.postMessage({type:"hub-ready"}, location.origin);
-  return Promise.race([intranetFirst, new Promise(r=>setTimeout(()=>r(null), 4000))]);
+  return Promise.race([intranetFirst, new Promise(r=>setTimeout(()=>{ intranetInbox=null; r(null); }, 4000))]);
+}
+/** A slow intranet: switch to it now and reload the live content from its storage. */
+function lateIntranet(d){
+  applyIntranetConfig(d.config);
+  if(!INTRANET) return;
+  loadSettings(); loadLiveCampaigns(); loadDesigns();
+  applyIntranetProfile(d);
 }
 function applyIntranetConfig(c){
   if(!c || typeof c.api!=="string" || !/^\/[\w\/-]*$/.test(c.api) || typeof c.baseUrl!=="string" || !/^https:\/\/[^\s"'<>]+\/$/.test(c.baseUrl)) return;
-  INTRANET={api:c.api.replace(/\/+$/,""), baseUrl:c.baseUrl,
+  INTRANET={api:c.api.replace(/\/+$/,""), baseUrl:c.baseUrl, canEditPhotoAccess:!!c.canEditPhotoAccess,
     // the intranet's public redirect (/signature-link/<brand>): public storage can't serve the go/ pages as web pages
     linkUrl: typeof c.linkUrl==="string" && /^(https:\/\/|http:\/\/localhost(:\d+)?\/)[^\s"'<>]*\/$/.test(c.linkUrl) ? c.linkUrl : ""};
   document.body.classList.add("intranet");
@@ -2696,10 +2719,11 @@ function applyIntranetConfig(c){
   account.photo = !!c.photo;
   setAdmin(!!c.isAdmin);
   updatePhotoUI();
+  loadPhotoRules();
 }
 function applyIntranetProfile(d){
   if(typeof d.brand==="string" && THEMES[d.brand] && d.brand!==BRAND){
-    if(brandAvailable(d.brand)) switchBrand(d.brand,{initial:true});
+    if(brandAvailable(d.brand)) switchBrand(d.brand,{auto:true});
     else if(!designsLoaded) wantedBrand=d.brand;   // its design may still be loading
   }
   [["f-name",d.name],["f-position",d.position],["f-phone",d.phone]].forEach(([id,v])=>{
@@ -2713,7 +2737,7 @@ function applyIntranetProfile(d){
 function bannerLinkFor(b, base){ return INTRANET && INTRANET.linkUrl ? INTRANET.linkUrl+b : base+"go/"+b+"/"; }
 function canPublishAdmin(){ return INTRANET ? isAdmin() : !!tokenEl.value.trim() && !!repoOf(getBase()); }
 function adminPublishHint(){
-  return INTRANET ? "Only intranet admins can publish this."
+  return INTRANET ? "Only intranet admins and Marketing can publish this."
     : !tokenEl.value.trim() ? "Paste the GitHub token in Hosting & Gmail first."
     : "The Base URL must be a GitHub Pages address (…github.io/repo/).";
 }
@@ -2727,6 +2751,8 @@ async function intranetApi(path, body){
 async function intranetWrite(files, message){
   const LIMIT=3*1024*1024; let batch=[], size=0;
   const send=async()=>{ if(batch.length) await intranetApi("/files",{message, files:batch}); batch=[]; size=0; };
+  const big=files.find(f=>f.bytes.length>LIMIT);   // the intranet takes 3 MB per file at most
+  if(big) throw new Error(big.path.split("/").pop()+" is too large (3 MB at most). Use a smaller image.");
   for(const f of files){
     const b64=bytesToB64(f.bytes);
     if(size+b64.length>LIMIT) await send();
@@ -2748,6 +2774,63 @@ async function publishViaIntranet(){
     pubMsg(e.svc ? e.message : "Couldn't publish right now — please contact your admin.","err");
   }finally{ pubBtn.disabled=false; }
 }
+
+/* ---------- profile photo access (intranet admins only) ----------
+   Who may add their own photo: whole departments (Sales by default) and single people. The
+   intranet keeps the rules and checks them again when someone publishes with a photo. */
+var photoRules=null;   // {departments:[{id,name}], people:[{id,name}], allowed:{departments:Set, people:Set}}
+function photoRulesSay(t,c){ const el=document.getElementById("photo-rules-status"); el.textContent=t; el.className="filemeta"+(c?" "+c:""); }
+async function loadPhotoRules(){
+  const sec=document.getElementById("photo-rules-section");
+  sec.hidden = !(INTRANET && INTRANET.canEditPhotoAccess);
+  if(sec.hidden) return;
+  try{
+    const r=await fetch(INTRANET.api+"/photo-access",{credentials:"same-origin", cache:"no-store"});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error || ("The intranet answered HTTP "+r.status+"."));
+    photoRules={departments:j.departments||[], people:j.people||[],
+      allowed:{departments:new Set(j.allowed&&j.allowed.departments||[]), people:new Set(j.allowed&&j.allowed.people||[])}};
+    renderPhotoRules();
+  }catch(e){ photoRulesSay("Couldn't load the photo rules: "+e.message,"err"); }
+}
+function renderPhotoRules(){
+  const pr=photoRules; if(!pr) return;
+  const depts=document.getElementById("photo-rules-depts"); depts.textContent="";
+  pr.departments.forEach(d=>{
+    const lab=document.createElement("label"), box=document.createElement("input");
+    box.type="checkbox"; box.checked=pr.allowed.departments.has(d.id);
+    box.addEventListener("change",()=>{ box.checked ? pr.allowed.departments.add(d.id) : pr.allowed.departments.delete(d.id); photoRulesSay(""); });
+    lab.append(box, document.createTextNode(d.name));
+    depts.append(lab);
+  });
+  const sel=document.getElementById("photo-rules-person"); sel.textContent="";
+  sel.append(new Option("Choose a person…",""));
+  pr.people.filter(p=>!pr.allowed.people.has(p.id)).forEach(p=>sel.append(new Option(p.name, p.id)));
+  const list=document.getElementById("photo-rules-people"); list.textContent="";
+  pr.people.filter(p=>pr.allowed.people.has(p.id)).forEach(p=>{
+    const li=document.createElement("li"), rm=document.createElement("button");
+    rm.type="button"; rm.className="linkbtn"; rm.textContent="Remove";
+    rm.addEventListener("click",()=>{ pr.allowed.people.delete(p.id); renderPhotoRules(); photoRulesSay(""); });
+    li.append(document.createTextNode(p.name), rm);
+    list.append(li);
+  });
+  if(!list.children.length){ const li=document.createElement("li"); li.className="subtle"; li.textContent="No one else."; list.append(li); }
+}
+document.getElementById("photo-rules-add").addEventListener("click",()=>{
+  const id=document.getElementById("photo-rules-person").value;
+  if(!photoRules || !id) return;
+  photoRules.allowed.people.add(id); renderPhotoRules(); photoRulesSay("");
+});
+document.getElementById("photo-rules-save").addEventListener("click", async e=>{
+  if(!photoRules || !INTRANET) return;
+  const btn=e.currentTarget; btn.disabled=true;
+  try{
+    photoRulesSay("Saving…");
+    await intranetApi("/photo-access",{departments:[...photoRules.allowed.departments], people:[...photoRules.allowed.people]});
+    photoRulesSay("✓ Saved. It applies the next time each person opens the hub.","ok");
+  }catch(err){ photoRulesSay("Couldn't save: "+err.message,"err"); }
+  finally{ btn.disabled=false; }
+});
 boot();
 </script>
 </body>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { SignatureHubConfig, SignatureProfile } from "@/server/signatureProfile";
 
 /** The hub is a standalone page in public/signature-hub (copied from the Signature Hub project). */
@@ -9,24 +9,29 @@ const HUB_PATH = "/signature-hub/index.html";
 export default function SignatureHub({ profile, config }: { profile: SignatureProfile | null; config: SignatureHubConfig | null }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
+  // Sends the hub the person's details and its set-up. The banner of every signature links to the
+  // intranet's public /signature-link/<brand>.
+  const send = useCallback(() => {
+    frame.current?.contentWindow?.postMessage(
+      {
+        type: "intranet-profile",
+        ...(profile && { name: profile.name, position: profile.position, phone: profile.phone, brand: profile.brand }),
+        config: config && { ...config, linkUrl: `${window.location.origin}/signature-link/` },
+      },
+      window.location.origin,
+    );
+  }, [profile, config]);
+
   useEffect(() => {
-    // The hub says "hub-ready" once it has booted; then it gets the person's details and its set-up.
-    // The banner of every signature links to the intranet's public /signature-link/<brand>.
+    // The hub asks ("hub-ready") once it has booted. It may ask before this page listens, so the
+    // iframe's onLoad sends too; the hub keeps only the first answer.
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type !== "hub-ready") return;
-      frame.current?.contentWindow?.postMessage(
-        {
-          type: "intranet-profile",
-          ...(profile && { name: profile.name, position: profile.position, phone: profile.phone, brand: profile.brand }),
-          config: config && { ...config, linkUrl: `${window.location.origin}/signature-link/` },
-        },
-        window.location.origin,
-      );
+      if (e.data?.type === "hub-ready") send();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [profile, config]);
+  }, [send]);
 
   return (
     <div className="space-y-3">
@@ -41,6 +46,7 @@ export default function SignatureHub({ profile, config }: { profile: SignaturePr
       </div>
       <iframe
         ref={frame}
+        onLoad={send}
         src={`${HUB_PATH}#${profile?.brand ?? "gmx"}`}
         title="Email signature editor"
         className="w-full rounded-xl border border-gray-200 bg-white"

@@ -6,38 +6,53 @@
  * iframe on /signatures) sends files to /api/signatures/*, and these checks decide what may be
  * saved. Writes use the service role.
  *
- *  - Managers (intranet admins and Marketing) publish the shared files: banners, banner links,
- *    brand images, social links (settings.json) and HTML designs.
- *  - Everyone signed in publishes their own signature images: one new folder per publish, with
- *    exactly the hub's tiles at their exact pixel sizes, so the bucket can't be used to host
- *    arbitrary files. A profile photo only for people on SIGNATURE_PHOTO_EMAILS (and managers).
+ *  - Managers (intranet admins and Marketing) publish the shared files: banners, brand images,
+ *    social links (settings.json) and HTML designs.
+ *  - Everyone signed in publishes their own signature images: exactly the hub's tiles at their
+ *    exact pixel sizes, in a new folder, so the bucket can't be used to host arbitrary files.
+ *  - Profile photo: only people the photo rules allow (signature_photo_access: by department,
+ *    Sales by default, or by person). Only intranet admins change the rules.
  *
- * Same rules as the Apps Script publisher this replaces (Signature-HubV2/apps-script/Code.gs).
+ * Same file rules as the Apps Script publisher this replaces (Signature-HubV2/apps-script/Code.gs).
  */
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isAdminUser } from "@/lib/admin";
 
-export const SIGNATURE_BUCKET = "signatures";
+const SIGNATURE_BUCKET = "signatures";
 export const SIGNATURE_BRANDS = ["maximo", "gmx", "lumber"] as const;
 export type SignatureBrand = (typeof SIGNATURE_BRANDS)[number];
 
 /** Public address of the bucket (what signatures point at); null when Supabase isn't configured. */
 export function signaturePublicBase(): string | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   return url ? `${url.replace(/\/+$/, "")}/storage/v1/object/public/${SIGNATURE_BUCKET}/` : null;
 }
 
-/** Who may publish the shared files: intranet admins (env list or role) and the Marketing team. */
-export async function canManageSignatures(supabase: SupabaseClient, user: User): Promise<boolean> {
+/** Intranet admins (env list or the admin role). Only they change who may use a photo. */
+export async function isIntranetAdmin(supabase: SupabaseClient, user: User): Promise<boolean> {
   if (isAdminUser(user)) return true;
-  const [admin, marketing] = await Promise.all([supabase.rpc("is_admin"), supabase.rpc("in_department", { dept: "marketing" })]);
-  return admin.data === true || marketing.data === true;
+  return (await supabase.rpc("is_admin")).data === true;
 }
 
-/** Profile photo in the signature: SIGNATURE_PHOTO_EMAILS (comma-separated) and managers. */
-export function photoListed(email: string | null | undefined): boolean {
-  const list = (process.env.SIGNATURE_PHOTO_EMAILS ?? "").split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
-  return !!email && list.includes(email.toLowerCase());
+/** Who may publish the shared files: intranet admins and the Marketing team. */
+export async function canManageSignatures(supabase: SupabaseClient, user: User): Promise<boolean> {
+  if (await isIntranetAdmin(supabase, user)) return true;
+  return (await supabase.rpc("in_department", { dept: "marketing" })).data === true;
+}
+
+/**
+ * May this person put their own photo in the signature? Their people entry's departments or the
+ * person themselves must be on signature_photo_access. Fails closed (no photo) on any error.
+ */
+export async function photoAllowedFor(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const [person, rules] = await Promise.all([
+    admin.from("people").select("id, positions(department_id)").eq("user_id", userId).maybeSingle(),
+    admin.from("signature_photo_access").select("department_id, person_id"),
+  ]);
+  if (person.error || rules.error || !person.data) return false;
+  const p = person.data as { id: string; positions: { department_id: string | null }[] | null };
+  const depts = new Set((p.positions ?? []).map(x => x.department_id).filter(Boolean));
+  return (rules.data ?? []).some(r => r.person_id === p.id || (r.department_id && depts.has(r.department_id)));
 }
 
 // ── Shared files (managers) ────────────────────────────────────────────────────
@@ -47,21 +62,21 @@ const VER = "[A-Za-z0-9-]{6,40}";
 /** Every path a manager may write, and how long browsers / Gmail may cache it. */
 const SHARED_FILES: { re: RegExp; cache: string }[] = [
   { re: /^settings\.json$/, cache: "0" },
-  { re: /^README\.md$/, cache: "300" },
   { re: /^campaigns\/manifest\.json$/, cache: "0" },
   { re: new RegExp(`^campaigns/${B}/banner\\.jpg$`), cache: "300" },        // fixed address every signature shows
   { re: new RegExp(`^campaigns/${B}/(archive|source)/${VER}\\.jpg$`), cache: "31536000" },
-  { re: new RegExp(`^go/${B}/index\\.html$`), cache: "300" },
   { re: new RegExp(`^defaults/${B}/profile\\.jpg$`), cache: "300" },
   { re: /^designs\/manifest\.json$/, cache: "0" },
   { re: new RegExp(`^designs/${B}/${VER}/(template\\.html|[a-z0-9-]{1,60}\\.(png|jpg|gif))$`), cache: "31536000" },
 ];
-export const MAX_SHARED_FILE_BYTES = 5 * 1024 * 1024;
+/** Under Vercel's ~4.5 MB request limit once base64-encoded (the hub sends one file per request when it's this big). */
+const MAX_SHARED_FILE_BYTES = 3 * 1024 * 1024;
 
-export function contentTypeOf(path: string): string {
+/** Designs are stored as plain text: the bucket never serves a web page. The hub reads and cleans them itself. */
+function contentTypeOf(path: string): string {
   const ext = path.split(".").pop()?.toLowerCase();
   return ext === "json" ? "application/json" : ext === "png" ? "image/png" : ext === "jpg" ? "image/jpeg"
-    : ext === "gif" ? "image/gif" : ext === "html" ? "text/html" : ext === "md" ? "text/markdown" : "application/octet-stream";
+    : ext === "gif" ? "image/gif" : "text/plain";
 }
 
 export type CheckedFile = { path: string; bytes: Buffer; contentType: string; cacheControl: string };
@@ -74,7 +89,7 @@ function decode(b64: unknown, name: string, max: number): Buffer {
     throw new SignatureError("bad-request", `${name} is not valid data.`);
   }
   const bytes = Buffer.from(b64, "base64");
-  if (bytes.length > max) throw new SignatureError("bad-request", `${name} is too large.`);
+  if (bytes.length > max) throw new SignatureError("bad-request", `${name} is too large (3 MB at most).`);
   return bytes;
 }
 
@@ -109,10 +124,9 @@ export const SIGNATURE_TILES: Record<string, { type: "image/png" | "image/jpeg";
   "bar-instagram.png": { type: "image/png", w: 36, h: 48 },
   "bar-facebook.png": { type: "image/png", w: 50, h: 48 },
 };
-export const PHOTO_TILE = "profile.jpg";
-export const MAX_TILE_BYTES = 200 * 1024;   // the real tiles are 1–60 KB
+const PHOTO_TILE = "profile.jpg";
+const MAX_TILE_BYTES = 200 * 1024;   // the real tiles are 1–60 KB
 export const MAX_PUBLISHES_PER_PERSON_HOUR = 10;
-export const MAX_PUBLISHES_PER_HOUR = 120;
 
 export function checkSignature(body: { brand?: unknown; folder?: unknown; files?: unknown }) {
   const brand = body.brand as SignatureBrand;
@@ -139,7 +153,7 @@ export function checkSignature(body: { brand?: unknown; folder?: unknown; files?
     return { path: dir + name, bytes, contentType: spec.type, cacheControl: "31536000" };
   });
   for (const n of required) if (!seen.has(n)) throw new SignatureError("bad-request", `Missing file: ${n}`);
-  return { brand, folder, dir, files, withPhoto: seen.has(PHOTO_TILE) };
+  return { dir, files, withPhoto: seen.has(PHOTO_TILE) };
 }
 
 // ── image headers ──────────────────────────────────────────────────────────────
@@ -172,7 +186,11 @@ export function imageSize(b: Buffer, type: string): { w: number; h: number } | n
 
 // ── storage ────────────────────────────────────────────────────────────────────
 
-/** Saves files in order (callers put manifests last, so they only point at files already saved). */
+/**
+ * Saves files in order (callers put manifests last, so they only point at files already saved).
+ * A person's signature is never overwritten: a tile that is already there is kept and the rest
+ * are still saved, so retrying after a failure halfway completes the folder.
+ */
 export async function saveFiles(admin: SupabaseClient, files: CheckedFile[], { overwrite }: { overwrite: boolean }) {
   for (const f of files) {
     const { error } = await admin.storage.from(SIGNATURE_BUCKET).upload(f.path, f.bytes, {
@@ -180,13 +198,10 @@ export async function saveFiles(admin: SupabaseClient, files: CheckedFile[], { o
       cacheControl: f.cacheControl,
       upsert: overwrite,
     });
-    if (error) {
-      const status = Number((error as { statusCode?: string | number }).statusCode);
-      if (!overwrite && (status === 409 || /exists/i.test(error.message))) {
-        throw new SignatureError("exists", "That signature was already published. Click “Get my signature” again to make a new one.", 409);
-      }
-      console.error("signature storage:", f.path, error.message);
-      throw new SignatureError("storage", "Couldn't save the files. Please try again in a moment.", 502);
-    }
+    if (!error) continue;
+    const status = Number((error as { statusCode?: string | number }).statusCode);
+    if (!overwrite && (status === 409 || /exists/i.test(error.message))) continue;
+    console.error("signature storage:", f.path, error.message);
+    throw new SignatureError("storage", "Couldn't save the files. Please try again in a moment.", 502);
   }
 }
