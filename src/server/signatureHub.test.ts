@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checkSharedFiles, checkSignature, imageSize, SIGNATURE_TILES, SignatureError } from "./signatureHub";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  checkSharedFiles, checkSignature, DEFAULT_PHOTO_RULES, ensureSignatureStorage, imageSize, logPublish, photoAllowedByRules,
+  readPhotoRules, SIGNATURE_TILES, SignatureError, writePhotoRules,
+} from "./signatureHub";
 
 /** Just enough of a PNG / JPEG for the size check (signature + header with the dimensions). */
 function png(w: number, h: number) {
@@ -69,5 +73,47 @@ describe("checkSharedFiles (managers)", () => {
     expect(errCode(() => checkSharedFiles([{ path: "campaigns/acme/banner.jpg", b64: b64(jpeg(1, 1)) }]))).toBe("bad-request");
     expect(errCode(() => checkSharedFiles([{ path: "settings.json", b64: b64(Buffer.from("not json")) }]))).toBe("bad-request");
     expect(errCode(() => checkSharedFiles([{ path: "campaigns/gmx/banner.jpg", b64: b64(Buffer.from("<html>")) }]))).toBe("bad-request");
+  });
+});
+
+describe("photo rules (no database: a JSON file in the private bucket)", () => {
+  it("lets Sales use a photo by default, and listed people", () => {
+    expect(photoAllowedByRules(DEFAULT_PHOTO_RULES, "p1", ["commercial"])).toBe(true);
+    expect(photoAllowedByRules(DEFAULT_PHOTO_RULES, "p1", ["marketing", null])).toBe(false);
+    expect(photoAllowedByRules({ departments: [], people: ["p1"] }, "p1", [])).toBe(true);
+  });
+});
+
+/** A tiny in-memory stand-in for the Supabase client's storage (buckets + files). */
+function fakeAdmin(existing: Record<string, boolean> = {}) {
+  const buckets = new Map(Object.entries(existing)), files = new Map<string, string>();
+  const storage = {
+    getBucket: async (id: string) => (buckets.has(id) ? { data: { id, public: buckets.get(id) }, error: null } : { data: null, error: { message: "Bucket not found" } }),
+    createBucket: async (id: string, o: { public: boolean }) => { buckets.set(id, o.public); return { data: { name: id }, error: null }; },
+    from: (b: string) => ({
+      download: async (p: string) => (files.has(`${b}/${p}`) ? { data: new Blob([files.get(`${b}/${p}`)!]), error: null } : { data: null, error: { message: "Object not found", status: 400 } }),
+      upload: async (p: string, body: Buffer) => { files.set(`${b}/${p}`, body.toString()); return { error: null }; },
+    }),
+  };
+  return { admin: { storage } as unknown as SupabaseClient, buckets, files };
+}
+
+describe("storage set-up and publish log", () => {
+  it("creates the public and the private bucket", async () => {
+    const f = fakeAdmin();
+    expect(await ensureSignatureStorage(f.admin)).toBe(true);
+    expect(Object.fromEntries(f.buckets)).toEqual({ signatures: true, "signatures-private": false });
+  });
+  it("limits each person to 10 publishes an hour", async () => {
+    const f = fakeAdmin({ signatures: true, "signatures-private": false });
+    for (let i = 0; i < 10; i++) await logPublish(f.admin, "u1", `signatures/gmx/x-${i}/`, false);
+    await expect(logPublish(f.admin, "u1", "signatures/gmx/x-10/", false)).rejects.toMatchObject({ code: "rate" });
+    await expect(logPublish(f.admin, "u2", "signatures/gmx/y/", false)).resolves.toBeUndefined();
+  });
+  it("reads the default rules until an admin saves some, then the saved ones", async () => {
+    const f = fakeAdmin({ signatures: true, "signatures-private": false });
+    expect(await readPhotoRules(f.admin)).toEqual(DEFAULT_PHOTO_RULES);
+    await writePhotoRules(f.admin, { departments: ["marketing"], people: [] });
+    expect((await readPhotoRules(f.admin)).departments).toEqual(["marketing"]);
   });
 });
