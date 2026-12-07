@@ -1,4 +1,5 @@
 import { getSupabaseServer } from "@/lib/supabase/server";
+import { canManageSignatures, photoListed, signaturePublicBase } from "@/server/signatureHub";
 
 /** What the Email Signature hub needs about the signed-in person. */
 export type SignatureProfile = {
@@ -40,20 +41,45 @@ function toProfile(row: { full_name: string | null; phone: string | null; compan
   };
 }
 
-/** The signed-in person's details from the org chart (people + positions); null when not found. */
-export async function getSignatureProfile(): Promise<SignatureProfile | null> {
-  if (isLocalPreview()) return SAMPLE;
+/**
+ * How the hub works inside the intranet: the intranet is its back end (public images in the
+ * "signatures" bucket, publishing through /api/signatures). isAdmin and photo only show or hide
+ * parts of the hub; the API checks them again on every write.
+ */
+export type SignatureHubConfig = {
+  api: string;
+  baseUrl: string;
+  email: string;
+  isAdmin: boolean;
+  photo: boolean;
+  googleClientId: string | null;
+};
+
+export type SignaturePage = { profile: SignatureProfile | null; config: SignatureHubConfig | null };
+
+/** The signed-in person (org chart: people + positions) and the hub set-up for them. */
+export async function getSignaturePage(): Promise<SignaturePage> {
+  if (isLocalPreview()) return { profile: SAMPLE, config: null };   // no Supabase: the hub runs read-only on its own storage
   const supabase = await getSupabaseServer();
-  if (!supabase) return null;
+  const baseUrl = signaturePublicBase();
+  if (!supabase || !baseUrl) return { profile: null, config: null };
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return null;
-  const { data, error } = await supabase
-    .from("people")
-    .select("full_name, phone, company_id, positions(title, sort)")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (error || !data) return null;
-  return toProfile(data);
+  if (!user) return { profile: null, config: null };
+  const [person, manager] = await Promise.all([
+    supabase.from("people").select("full_name, phone, company_id, positions(title, sort)").eq("user_id", user.id).maybeSingle(),
+    canManageSignatures(supabase, user),
+  ]);
+  return {
+    profile: !person.error && person.data ? toProfile(person.data) : null,
+    config: {
+      api: "/api/signatures",
+      baseUrl,
+      email: user.email ?? "",
+      isAdmin: manager,
+      photo: manager || photoListed(user.email),
+      googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || null,
+    },
+  };
 }

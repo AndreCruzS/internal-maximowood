@@ -1,27 +1,32 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { SignatureProfile } from "@/server/signatureProfile";
+import type { SignatureHubConfig, SignatureProfile } from "@/server/signatureProfile";
 
 /** The hub is a standalone page in public/signature-hub (copied from the Signature Hub project). */
 const HUB_PATH = "/signature-hub/index.html";
 
-export default function SignatureHub({ profile }: { profile: SignatureProfile | null }) {
+export default function SignatureHub({ profile, config }: { profile: SignatureProfile | null; config: SignatureHubConfig | null }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
-    // The hub says "hub-ready" once it has booted; then it gets the person's details.
+    // The hub says "hub-ready" once it has booted; then it gets the person's details and its set-up.
+    // The banner of every signature links to the intranet's public /signature-link/<brand>.
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type !== "hub-ready" || !profile) return;
+      if (e.data?.type !== "hub-ready") return;
       frame.current?.contentWindow?.postMessage(
-        { type: "intranet-profile", name: profile.name, position: profile.position, phone: profile.phone, brand: profile.brand },
+        {
+          type: "intranet-profile",
+          ...(profile && { name: profile.name, position: profile.position, phone: profile.phone, brand: profile.brand }),
+          config: config && { ...config, linkUrl: `${window.location.origin}/signature-link/` },
+        },
         window.location.origin,
       );
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [profile]);
+  }, [profile, config]);
 
   return (
     <div className="space-y-3">

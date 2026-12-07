@@ -5,7 +5,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // /api/auth sends and checks the emailed sign-in codes (also before there is a session).
 // /api/ramp/webhook is called by Ramp and checks its own signature.
 // /api/cron carries its own CRON_SECRET guard — Vercel Cron has no session.
-const PUBLIC_PREFIXES = ["/login", "/auth/callback", "/api/auth", "/api/cron", "/api/ramp/webhook"];
+// /signature-link is where the banner of every e-mail signature points (people outside the company click it).
+const PUBLIC_PREFIXES = ["/login", "/auth/callback", "/api/auth", "/api/cron", "/api/ramp/webhook", "/signature-link"];
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
