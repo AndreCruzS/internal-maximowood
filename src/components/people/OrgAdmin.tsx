@@ -14,6 +14,9 @@ import type { Person, Position } from "@/components/PeopleView";
 
 const field = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-[#009f67]";
 const label = "mb-1 block text-[11px] font-bold text-gray-500";
+/** "C-level / partners, together" (migration 0050). */
+const CLEVEL = "__clevel__";
+
 type Draft = { title: string; department_id: string; team: string; reports_to: string; level: string };
 
 /** Admins only: edit someone's positions — title, department, team, who they report to and level. */
@@ -74,7 +77,7 @@ function PositionForm({ person, position, people, positions, onDone }: {
     title: position?.title ?? "",
     department_id: position?.department_id ?? "",
     team: position?.team ?? "",
-    reports_to: position?.reports_to ?? "",
+    reports_to: position?.reports_to ?? (position?.reports_to_leadership ? CLEVEL : ""),
     level: position?.level ? String(position.level) : "",
   });
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD(x => ({ ...x, [k]: e.target.value }));
@@ -100,7 +103,8 @@ function PositionForm({ person, position, people, positions, onDone }: {
       title: d.title.trim(),
       department_id: d.department_id || null,
       team: d.team.trim() || null,
-      reports_to: d.reports_to || null,
+      reports_to: d.reports_to && d.reports_to !== CLEVEL ? d.reports_to : null,
+      reports_to_leadership: d.reports_to === CLEVEL,
       level: d.level ? Number(d.level) : null,
     };
     setBusy(true);
@@ -159,6 +163,7 @@ function PositionForm({ person, position, people, positions, onDone }: {
         <label className={label} htmlFor="oa-mgr">{o.reportsTo}</label>
         <select id="oa-mgr" value={d.reports_to} onChange={set("reports_to")} className={field}>
           <option value="">{o.nobody}</option>
+          <option value={CLEVEL}>{o.cLevel}</option>
           {managers.map(p => (
             <option key={p.id} value={p.id}>{names.get(p.person_id)} — {p.title}{p.department_id ? ` (${deptName(t, p.department_id)})` : ""}</option>
           ))}

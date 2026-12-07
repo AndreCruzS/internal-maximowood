@@ -9,6 +9,9 @@ import { useI18n } from "@/components/I18nProvider";
 
 type Choice = { id: string; name: string; title: string; sameDepartment: boolean };
 
+/** "C-level / partners, together" (migration 0050). */
+const CLEVEL = "__clevel__";
+
 /** One required question before the portal: who is your DIRECT superior. */
 export default function SuperiorPrompt({ choices }: { choices: Choice[] }) {
   const { t } = useI18n();
@@ -25,7 +28,7 @@ export default function SuperiorPrompt({ choices }: { choices: Choice[] }) {
     if (!supabase) return;
     if (!superior) return toast.error(w.chooseSuperior);
     setBusy(true);
-    const { error } = await supabase.rpc("set_my_superior", { superior });
+    const { error } = superior === CLEVEL ? await supabase.rpc("set_my_superior_leadership") : await supabase.rpc("set_my_superior", { superior });
     setBusy(false);
     if (error) return toast.error(error.message);
     router.push("/");
@@ -53,6 +56,7 @@ export default function SuperiorPrompt({ choices }: { choices: Choice[] }) {
               className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-[15px] outline-none focus:border-[#009f67]"
             >
               <option value="">{w.chooseSuperior}</option>
+              <option value={CLEVEL}>{w.cLevel}</option>
               {mine.length > 0 && <optgroup label={w.yourDepartment}>{mine.map(option)}</optgroup>}
               <optgroup label={w.everyoneElse}>{others.map(option)}</optgroup>
             </select>

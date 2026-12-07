@@ -32,8 +32,10 @@ export type WelcomePerson = {
   user_id: string | null;
   email: string | null;
 };
-export type WelcomePosition = { id: string; person_id: string; title: string; department_id: string | null; team: string | null; reports_to: string | null; sort: number; placeholder?: boolean };
+export type WelcomePosition = { id: string; person_id: string; title: string; department_id: string | null; team: string | null; reports_to: string | null; sort: number; placeholder?: boolean; reports_to_leadership?: boolean };
 type Relation = "superior" | "peer" | "report";
+/** "C-level / partners, together" as the direct superior (migration 0050). */
+const CLEVEL = "__clevel__";
 
 const field = "h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-[15px] outline-none focus:border-[#009f67] focus:ring-2 focus:ring-[#009f67]/15";
 const label = "mb-1.5 block text-sm font-bold text-gray-700";
@@ -101,7 +103,7 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
   const [showAll, setShowAll] = useState(false);
   // The DIRECT superior is its own required answer; the team list is only peers and reports.
   const reportsToPerson = positions.find(p => p.id === myPositions[0]?.reports_to)?.person_id ?? "";
-  const [superior, setSuperior] = useState<string>(savedTeam.find(r => r.relation === "superior")?.other_person_id ?? reportsToPerson);
+  const [superior, setSuperior] = useState<string>(savedTeam.find(r => r.relation === "superior")?.other_person_id ?? (myPositions[0]?.reports_to_leadership ? CLEVEL : reportsToPerson));
   const [team, setTeam] = useState<{ person: string; relation: Relation }[]>(
     savedTeam.filter(r => ["peer", "report"].includes(r.relation)).map(r => ({ person: r.other_person_id, relation: r.relation as Relation })),
   );
@@ -205,10 +207,14 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
     // 4. Team → org chart, then mark the questionnaire done.
     const answers = [
       ...team.filter(x => x.person !== superior),
-      ...(superior && superior !== "none" ? [{ person: superior, relation: "superior" as const }] : []),
+      ...(superior && superior !== "none" && superior !== CLEVEL ? [{ person: superior, relation: "superior" as const }] : []),
     ];
     const { error: e3 } = await supabase.rpc("save_my_team", { answers });
     if (e3) return fail(e3.message);
+    if (superior === CLEVEL) {
+      const { error: e5 } = await supabase.rpc("set_my_superior_leadership");
+      if (e5) return fail(e5.message);
+    }
     const { error: e4 } = await supabase.rpc("complete_my_onboarding");
     if (e4) return fail(e4.message);
     setBusy(false);
@@ -439,6 +445,7 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
                 <select id="direct-superior" required value={superior} onChange={e => setSuperior(e.target.value)} className={field}>
                   <option value="">{w.chooseSuperior}</option>
                   {atTop && <option value="none">{w.noSuperior}</option>}
+                  <option value={CLEVEL}>{w.cLevel}</option>
                   {deptColleagues.length > 0 && (
                     <optgroup label={w.yourDepartment}>
                       {deptColleagues.map(p => <option key={p.id} value={p.id}>{p.full_name}{titleOf(p.id) ? ` — ${titleOf(p.id)}` : ""}</option>)}

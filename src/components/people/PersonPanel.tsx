@@ -166,6 +166,12 @@ export default function PersonPanel({ position: clicked, people, positions, isAd
               {personRow(manager)}
             </div>
           )}
+          {!manager && position.reports_to_leadership && (
+            <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-widest text-gray-400">{t.people.reportsTo}</p>
+              <p className="text-sm font-bold text-gray-700">{t.people.cLevel}</p>
+            </div>
+          )}
           {reports.length > 0 && (
             <div>
               <p className="mb-2 text-xs font-black uppercase tracking-widest text-gray-400">{fmt(t.people.directReports, { n: reports.length })}</p>

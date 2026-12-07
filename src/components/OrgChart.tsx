@@ -146,6 +146,9 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
         {deptTeam(p.department_id, p.team)}
       </span>
       {!person.user_id && <span className="mt-1 block text-[10px] text-gray-400">{t.people.notSignedIn}</span>}
+      {p.reports_to_leadership && !p.reports_to && (
+        <span className="absolute right-2 top-2 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500" title={t.people.cLevel}>↑ {t.people.cLevelShort}</span>
+      )}
       <span className="absolute inset-x-0 bottom-0 h-1 rounded-b-[10px]" style={{ background: color }} />
     </button>
   );

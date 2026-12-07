@@ -54,6 +54,8 @@ export type Position = {
   level?: number | null;
   /** Not placed yet: shown in its company group on the org chart (migration 0048). */
   placeholder?: boolean;
+  /** Answers to the partners / C-levels together, not one person (migration 0050). */
+  reports_to_leadership?: boolean;
 };
 
 const initials = (name: string) =>
