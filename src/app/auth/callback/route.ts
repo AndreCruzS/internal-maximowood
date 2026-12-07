@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { isCompanyEmail } from "@/lib/intranet";
 import { checkAccess } from "@/server/access";
+import { continueAsOneAccount } from "@/server/accounts";
 
 /**
  * Google sends people back here after they sign in. The code becomes a session,
@@ -23,7 +24,9 @@ export async function GET(request: NextRequest) {
     await supabase.auth.signOut();
     return fail("domain");
   }
-  if (!(await checkAccess(data.user)).ok) {
+  // Another of this person's company emails: continue as their one account.
+  const user = await continueAsOneAccount(supabase, data.user);
+  if (!(await checkAccess(user)).ok) {
     await supabase.auth.signOut();
     return fail("access");
   }

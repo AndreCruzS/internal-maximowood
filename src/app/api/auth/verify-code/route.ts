@@ -3,6 +3,7 @@ import { getSupabaseServer } from "@/lib/supabase/server";
 import { cleanCode, isCodeShape, normalizeEmail, usesEmailCode } from "@/lib/emailCode";
 import { isCompanyEmail } from "@/lib/intranet";
 import { checkAccess } from "@/server/access";
+import { continueAsOneAccount } from "@/server/accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,9 @@ export async function POST(request: NextRequest) {
     await supabase.auth.signOut();
     return NextResponse.json({ error: "not_code_domain" }, { status: 403 });
   }
-  if (!(await checkAccess(data.user)).ok) {
+  // Another of this person's company emails: continue as their one account.
+  const user = await continueAsOneAccount(supabase, data.user);
+  if (!(await checkAccess(user)).ok) {
     await supabase.auth.signOut();
     return NextResponse.json({ error: "access" }, { status: 403 });
   }
