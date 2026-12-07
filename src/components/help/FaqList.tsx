@@ -11,7 +11,23 @@ import { DEPARTMENTS } from "@/lib/intranet";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n/locale";
 import { deptName } from "@/lib/i18n/text";
 
-export type Faq = { id: string; department_id: string | null; question: string; answer: string; language: string | null; sort: number };
+export type Faq = {
+  id: string; department_id: string | null; question: string; answer: string; language: string | null; sort: number;
+  /** The same question in other languages shares this key (migration 0053). */
+  translation_key?: string | null;
+};
+
+/** One version per translated question: the reader's language, else Portuguese, English, Spanish. */
+export function inMyLanguage(faqs: Faq[], locale: string): Faq[] {
+  const rank = (f: Faq) => { const i = [locale, "pt", "en", "es"].indexOf(f.language ?? ""); return i < 0 ? 9 : i; };
+  const best = new Map<string, Faq>();
+  for (const f of faqs) {
+    if (!f.translation_key) continue;
+    const cur = best.get(f.translation_key);
+    if (!cur || rank(f) < rank(cur)) best.set(f.translation_key, f);
+  }
+  return faqs.filter(f => !f.translation_key || best.get(f.translation_key) === f);
+}
 
 const field = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-[#009f67]";
 
@@ -58,7 +74,7 @@ function FaqForm({ faq, department, onDone }: { faq: Partial<Faq> | null; depart
 
 /** Questions & answers (accordion). On a department page pass `department`; the Help page groups all of them. */
 export default function FaqList({ faqs, department, searchable }: { faqs: Faq[]; department?: string; searchable?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const me = useMe();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -67,13 +83,13 @@ export default function FaqList({ faqs, department, searchable }: { faqs: Faq[];
 
   const groups = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = faqs
+    const hits = inMyLanguage(faqs, locale)
       .filter(f => terms.every(term => `${f.question} ${f.answer}`.toLowerCase().includes(term)))
       .sort((a, b) => a.sort - b.sort || a.question.localeCompare(b.question));
     if (department) return [{ id: department, items: hits }];
     const keys = [null, ...DEPARTMENTS.map(d => d.id)];
     return keys.map(k => ({ id: k, items: hits.filter(f => f.department_id === k) })).filter(g => g.items.length);
-  }, [faqs, q, department]);
+  }, [faqs, q, department, locale]);
 
   const canAdd = department ? me.canEditContent(department) : me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment) || me.editorOf.length > 0;
   const remove = async (f: Faq) => {

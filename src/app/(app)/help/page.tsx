@@ -13,7 +13,7 @@ export async function generateMetadata() {
 export default async function HelpPage() {
   const supabase = await getSupabaseServer();
   if (!supabase) redirect("/login");
-  const [{ t }, { data }] = await Promise.all([getDict(), supabase.from("faqs").select("id, department_id, question, answer, language, sort")]);
+  const [{ t }, { data }] = await Promise.all([getDict(), supabase.from("faqs").select("*")]);
   return (
     <div className="space-y-6">
       <div>

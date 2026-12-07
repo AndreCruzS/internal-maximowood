@@ -35,7 +35,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ id:
   const user = (await supabase.auth.getUser()).data.user;
   const [{ links, owners }, faqs, playbooks, positions, names, canEdit, editorRows, canChoose] = await Promise.all([
     loadLinks(supabase, id),
-    supabase.from("faqs").select("id, department_id, question, answer, language, sort").eq("department_id", id),
+    supabase.from("faqs").select("*").eq("department_id", id),
     selectPlaybooks(cols => supabase.from("playbooks").select(cols).eq("department_id", id).order("updated_at", { ascending: false })),
     supabase.from("positions").select("id, title, team, sort, people(id, full_name, photo_url, active, user_id)").eq("department_id", id).order("sort"),
     supabase.from("people").select("id, full_name, active").order("full_name"),
