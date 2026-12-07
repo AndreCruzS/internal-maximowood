@@ -46,18 +46,21 @@ export type SignatureHubConfig = {
   googleClientId: string | null;
 };
 
-export type SignaturePage = { profile: SignatureProfile | null; config: SignatureHubConfig | null };
+/** setupPending: the hub's tables and bucket (migration 0046) aren't there yet, so the page says so instead of a broken hub. */
+export type SignaturePage = { profile: SignatureProfile | null; config: SignatureHubConfig | null; setupPending?: boolean };
 
 /** The signed-in person (org chart: people + positions) and the hub set-up for them. */
 export async function getSignaturePage(): Promise<SignaturePage> {
   const supabase = await getSupabaseServer();
   const admin = getSupabaseAdmin();
   const baseUrl = signaturePublicBase();
-  if (!supabase || !admin || !baseUrl) return { profile: null, config: null };
+  if (!supabase || !admin || !baseUrl) return { profile: null, config: null, setupPending: true };
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { profile: null, config: null };
+  const ready = await admin.from("signature_photo_access").select("id", { count: "exact", head: true });
+  if (ready.error) return { profile: null, config: null, setupPending: true };
   const [person, manager, intranetAdmin, photo] = await Promise.all([
     supabase.from("people").select("full_name, phone, company_id, positions(title, sort)").eq("user_id", user.id).maybeSingle(),
     canManageSignatures(supabase, user),
