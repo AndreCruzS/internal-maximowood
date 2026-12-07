@@ -10,6 +10,7 @@ import { useMe } from "@/components/MeProvider";
 import { DEPARTMENTS } from "@/lib/intranet";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n/locale";
 import { deptName } from "@/lib/i18n/text";
+import { inLanguage } from "@/lib/i18n/translations";
 
 export type Faq = {
   id: string; department_id: string | null; question: string; answer: string; language: string | null; sort: number;
@@ -18,16 +19,7 @@ export type Faq = {
 };
 
 /** One version per translated question: the reader's language, else Portuguese, English, Spanish. */
-export function inMyLanguage(faqs: Faq[], locale: string): Faq[] {
-  const rank = (f: Faq) => { const i = [locale, "pt", "en", "es"].indexOf(f.language ?? ""); return i < 0 ? 9 : i; };
-  const best = new Map<string, Faq>();
-  for (const f of faqs) {
-    if (!f.translation_key) continue;
-    const cur = best.get(f.translation_key);
-    if (!cur || rank(f) < rank(cur)) best.set(f.translation_key, f);
-  }
-  return faqs.filter(f => !f.translation_key || best.get(f.translation_key) === f);
-}
+export const inMyLanguage = (faqs: Faq[], locale: string): Faq[] => inLanguage(faqs, locale);
 
 const field = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-[#009f67]";
 

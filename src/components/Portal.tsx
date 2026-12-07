@@ -14,6 +14,7 @@ import PollCard from "@/components/polls/PollCard";
 import NextHoliday from "@/components/holidays/NextHoliday";
 import { HandoverBanner, ItSetupBanner, MustReadBanner, OnboardingCard, PlaybookTodos, ReceiptAskBanner } from "@/components/home/HomeBanners";
 import { useI18n } from "@/components/I18nProvider";
+import { inLanguage } from "@/lib/i18n/translations";
 import { useMe } from "@/components/MeProvider";
 import { plural } from "@/lib/i18n/dictionaries";
 import { deptName } from "@/lib/i18n/text";
@@ -115,15 +116,16 @@ function QuickLinks() {
 
 /** GMX intranet home. */
 export default function Portal({ name, events, home }: { name: string; isAdmin: boolean; events: CalendarEvent[]; home: HomeData }) {
-  const { t, tag } = useI18n();
+  const { t, tag, locale } = useI18n();
   const me = useMe();
   const hour = useHour();
   const greeting = hour < 0 ? t.home.welcome : hour < 12 ? t.home.morning : hour < 18 ? t.home.afternoon : t.home.evening;
   const displayName = me.name || name;
   const firstName = displayName.split("@")[0].split(/[ .]/)[0];
   const first = firstName ? firstName.charAt(0).toUpperCase() + firstName.slice(1) : "";
-  const featured = home.news.find(n => n.featured) ?? null;
-  const recent = home.news.filter(n => n.id !== featured?.id).slice(0, 4);
+  const news = inLanguage(home.news, locale);
+  const featured = news.find(n => n.featured) ?? null;
+  const recent = news.filter(n => n.id !== featured?.id).slice(0, 4);
   const doneItems = home.onboarding.items.filter(i => home.onboarding.done.includes(i.id)).length;
 
   return (

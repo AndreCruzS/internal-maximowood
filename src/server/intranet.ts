@@ -20,13 +20,15 @@ export type NewsItem = {
   language: string | null;
   published_at: string;
   author_id: string | null;
+  /** The same post in other languages shares this key (migration 0054). */
+  translation_key?: string | null;
 };
 export type PersonLite = { id: string; full_name: string; user_id: string | null; photo_url: string | null };
 export type Absence = { id: string; person_id: string; starts_on: string; ends_on: string; kind: string; note: string; covered_by: string[] | null };
 export type Kudo = { id: string; from_person_id: string; to_person_id: string; message: string; created_at: string; category: string | null; gif?: string | null };
 export type OnboardingItem = { id: string; title: string; description: string; link: string | null; department_id: string | null; sort: number };
 
-export const NEWS_COLUMNS = "id, title, body, image_url, link_url, company_id, department_id, featured, must_read, language, published_at, author_id";
+export const NEWS_COLUMNS = "id, title, body, image_url, link_url, company_id, department_id, featured, must_read, language, translation_key, published_at, author_id";
 /** The feed also reads the importance level (migration 0023); use with selectCompat and NEWS_COLUMNS as the fallback. */
 export const NEWS_FEED_COLUMNS = `${NEWS_COLUMNS}, priority`;
 
@@ -47,7 +49,7 @@ export async function loadHome(supabase: SupabaseClient, userId: string) {
   // Kudos are public for the week they're given (the client trims to the viewer's week).
   const kudosSince = new Date(today.getTime() - 8 * 86_400_000).toISOString();
   const [news, mustRead, reads, people, absences, kudos, items, progress, celebrations, mine, isIt, itQueue, polls, canPoll, handovers, receiptAsks, todos, holidays, wishes] = await Promise.all([
-    supabase.from("news").select(NEWS_COLUMNS).order("published_at", { ascending: false }).limit(6),
+    supabase.from("news").select(NEWS_COLUMNS).order("published_at", { ascending: false }).limit(18), // up to 3 languages of each
     supabase.from("news").select("id").eq("must_read", true).limit(200),
     supabase.from("news_reads").select("news_id").eq("user_id", userId),
     supabase.from("people").select("id, full_name, user_id, photo_url").eq("active", true).order("full_name"),

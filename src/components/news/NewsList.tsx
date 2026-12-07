@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Building2, HelpCircle, Layers, Newspaper, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
+import { inLanguage } from "@/lib/i18n/translations";
 import { useMe } from "@/components/MeProvider";
 import { DEPARTMENTS } from "@/lib/intranet";
 import { deptName } from "@/lib/i18n/text";
@@ -21,7 +22,7 @@ const noSubscribe = () => () => {};
 const learnedBefore = () => { try { return !!localStorage.getItem(LEARN_KEY); } catch { return true; } };
 
 /** The news feed: levels (Update · Important · Must read), teams, a "share an update" box, and posts you can react to and comment on. */
-export default function NewsList({ news, confirmedIds, people, reactions, comments, commentsOn, priority: priority0, team: team0, error }: {
+export default function NewsList({ news: allNews, confirmedIds, people, reactions, comments, commentsOn, priority: priority0, team: team0, error }: {
   news: NewsItem[];
   confirmedIds: string[];
   people: Record<string, FeedPerson>;
@@ -33,7 +34,9 @@ export default function NewsList({ news, confirmedIds, people, reactions, commen
   team: string | null;
   error: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  // One version of a post written in several languages: the reader's.
+  const news = useMemo(() => inLanguage(allNews, locale), [allNews, locale]);
   const me = useMe();
   const canPost = me.contentAdmin || me.role === "leader" || (me.isAdmin && !!me.homeDepartment);
   const [priority, setPriority] = useState<Priority | null>(priority0);
