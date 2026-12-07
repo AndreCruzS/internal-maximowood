@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { checkSignature, MAX_PUBLISHES_PER_PERSON_HOUR, photoAllowedFor, saveFiles, SignatureError } from "@/server/signatureHub";
+import { checkSignature, ensureSignatureStorage, logPublish, photoAllowedFor, saveFiles, SignatureError } from "@/server/signatureHub";
 
 export const dynamic = "force-dynamic";
 
@@ -11,28 +11,22 @@ export async function POST(request: Request) {
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   if (!supabase || !user) return NextResponse.json({ error: "Please sign in again.", code: "auth" }, { status: 401 });
   const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ error: "Signature storage isn't set up on the server yet.", code: "not-configured" }, { status: 503 });
+  if (!admin || !(await ensureSignatureStorage(admin))) {
+    return NextResponse.json({ error: "Signature storage isn't set up on the server yet.", code: "not-configured" }, { status: 503 });
+  }
 
   try {
     const sig = checkSignature(await request.json().catch(() => ({})));
     if (sig.withPhoto && !(await photoAllowedFor(admin, user.id))) {
       throw new SignatureError("photo-not-allowed", "Your account can't use a profile photo. Click “Use brand image”, then Get my signature again.", 403);
     }
-
-    // Hourly limit per person, from the private publish log (service role only).
-    const hourAgo = new Date(Date.now() - 3600_000).toISOString();
-    const mine = await admin.from("signature_publishes").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", hourAgo);
-    if (mine.error) {
-      console.error("signature_publishes:", mine.error.message);
-      throw new SignatureError("not-configured", "Signature publishing isn't set up on the server yet.", 503);
-    }
-    if ((mine.count ?? 0) >= MAX_PUBLISHES_PER_PERSON_HOUR) throw new SignatureError("rate", "You have published many signatures this hour. Please try again later.", 429);
-
-    // Logged before saving, so every attempt counts toward the limit (a failed save can be retried within it).
-    const log = await admin.from("signature_publishes").insert({ user_id: user.id, path: sig.dir, with_photo: sig.withPhoto });
-    if (log.error) {
-      console.error("signature_publishes insert:", log.error.message);
-      throw new SignatureError("not-configured", "Signature publishing isn't set up on the server yet.", 503);
+    // Logged before saving (private log; 10 per hour), so a failed save can be retried within the limit.
+    try {
+      await logPublish(admin, user.id, sig.dir, sig.withPhoto);
+    } catch (e) {
+      if (e instanceof SignatureError) throw e;
+      console.error("signature publish log:", e instanceof Error ? e.message : e);
+      throw new SignatureError("storage", "Couldn't publish right now. Please try again in a moment.", 502);
     }
     await saveFiles(admin, sig.files, { overwrite: false });   // keeps tiles already there: a retry completes the folder
     return NextResponse.json({ ok: true, path: sig.dir });

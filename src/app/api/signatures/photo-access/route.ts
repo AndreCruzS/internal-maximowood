@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { isIntranetAdmin } from "@/server/signatureHub";
+import { ensureSignatureStorage, isIntranetAdmin, readPhotoRules, writePhotoRules } from "@/server/signatureHub";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,9 @@ async function gate() {
     return { error: NextResponse.json({ error: "Only intranet admins can change who uses a photo.", code: "forbidden" }, { status: 403 }) };
   }
   const admin = getSupabaseAdmin();
-  if (!admin) return { error: NextResponse.json({ error: "Signature storage isn't set up on the server yet.", code: "not-configured" }, { status: 503 }) };
+  if (!admin || !(await ensureSignatureStorage(admin))) {
+    return { error: NextResponse.json({ error: "Signature storage isn't set up on the server yet.", code: "not-configured" }, { status: 503 }) };
+  }
   return { user, admin };
 }
 
@@ -22,21 +24,23 @@ async function gate() {
 export async function GET() {
   const g = await gate();
   if ("error" in g) return g.error;
-  const [rules, departments, people] = await Promise.all([
-    g.admin.from("signature_photo_access").select("department_id, person_id"),
-    g.admin.from("departments").select("id, name").order("sort"),
-    g.admin.from("people").select("id, full_name").eq("active", true).order("full_name"),
-  ]);
-  const error = rules.error ?? departments.error ?? people.error;
-  if (error) return NextResponse.json({ error: error.message, code: "error" }, { status: 502 });
-  return NextResponse.json({
-    departments: departments.data,
-    people: (people.data ?? []).map(p => ({ id: p.id, name: p.full_name })),
-    allowed: {
-      departments: (rules.data ?? []).map(r => r.department_id).filter(Boolean),
-      people: (rules.data ?? []).map(r => r.person_id).filter(Boolean),
-    },
-  });
+  try {
+    const [rules, departments, people] = await Promise.all([
+      readPhotoRules(g.admin),
+      g.admin.from("departments").select("id, name").order("sort"),
+      g.admin.from("people").select("id, full_name").eq("active", true).order("full_name"),
+    ]);
+    const error = departments.error ?? people.error;
+    if (error) return NextResponse.json({ error: error.message, code: "error" }, { status: 502 });
+    return NextResponse.json({
+      departments: departments.data,
+      people: (people.data ?? []).map(p => ({ id: p.id, name: p.full_name })),
+      allowed: { departments: rules.departments, people: rules.people },
+    });
+  } catch (e) {
+    console.error("signature photo rules:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "Couldn't load the photo rules.", code: "error" }, { status: 502 });
+  }
 }
 
 // ── POST — replace the rules: {departments: string[], people: string[]} ───────
@@ -49,14 +53,19 @@ export async function POST(request: Request) {
   if (!departments || !people || departments.length > 50 || people.length > 500) {
     return NextResponse.json({ error: "Send the departments and people allowed to use a photo.", code: "bad-request" }, { status: 400 });
   }
-  if (people.some(id => !/^[0-9a-f-]{36}$/i.test(id))) {
-    return NextResponse.json({ error: "Invalid person.", code: "bad-request" }, { status: 400 });
+  // Only departments and people that exist (no stray ids in the rules).
+  const [knownDepts, knownPeople] = await Promise.all([
+    departments.length ? g.admin.from("departments").select("id").in("id", departments) : Promise.resolve({ data: [], error: null }),
+    people.length ? g.admin.from("people").select("id").in("id", people) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (knownDepts.error || knownPeople.error || (knownDepts.data?.length ?? 0) !== departments.length || (knownPeople.data?.length ?? 0) !== people.length) {
+    return NextResponse.json({ error: "Some departments or people no longer exist. Reload and try again.", code: "bad-request" }, { status: 400 });
   }
-  // One transaction (migration 0046): an unknown department or person fails it and changes nothing.
-  const { error } = await g.admin.rpc("set_signature_photo_access", { depts: departments, persons: people, by_user: g.user.id });
-  if (error) {
-    console.error("set_signature_photo_access:", error.message);
-    return NextResponse.json({ error: "Couldn't save. Some departments or people may no longer exist: reload and try again.", code: "error" }, { status: 400 });
+  try {
+    await writePhotoRules(g.admin, { departments, people, updatedBy: g.user.id, updatedAt: new Date().toISOString() });   // one file: all or nothing
+  } catch (e) {
+    console.error("signature photo rules:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "Couldn't save the photo rules. Please try again.", code: "error" }, { status: 502 });
   }
   console.log(`signatures: ${g.user.email} set photo access: ${departments.length} department(s), ${people.length} person(s)`);
   return NextResponse.json({ ok: true });

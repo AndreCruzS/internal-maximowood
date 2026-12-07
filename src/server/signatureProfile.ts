@@ -1,6 +1,6 @@
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { canManageSignatures, isIntranetAdmin, photoAllowedFor, signaturePublicBase } from "@/server/signatureHub";
+import { canManageSignatures, ensureSignatureStorage, isIntranetAdmin, photoAllowedFor, signaturePublicBase } from "@/server/signatureHub";
 
 /** What the Email Signature hub needs about the signed-in person. */
 export type SignatureProfile = {
@@ -46,7 +46,7 @@ export type SignatureHubConfig = {
   googleClientId: string | null;
 };
 
-/** setupPending: the hub's tables and bucket (migration 0046) aren't there yet, so the page says so instead of a broken hub. */
+/** setupPending: the hub's storage can't be set up (e.g. no service-role key), so the page says so instead of a broken hub. */
 export type SignaturePage = { profile: SignatureProfile | null; config: SignatureHubConfig | null; setupPending?: boolean };
 
 /** The signed-in person (org chart: people + positions) and the hub set-up for them. */
@@ -59,8 +59,8 @@ export async function getSignaturePage(): Promise<SignaturePage> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { profile: null, config: null };
-  const ready = await admin.from("signature_photo_access").select("id", { count: "exact", head: true });
-  if (ready.error) return { profile: null, config: null, setupPending: true };
+  // the app creates its storage buckets itself; until that works (e.g. no service-role key), say so
+  if (!(await ensureSignatureStorage(admin))) return { profile: null, config: null, setupPending: true };
   const [person, manager, intranetAdmin, photo] = await Promise.all([
     supabase.from("people").select("full_name, phone, company_id, positions(title, sort)").eq("user_id", user.id).maybeSingle(),
     canManageSignatures(supabase, user),

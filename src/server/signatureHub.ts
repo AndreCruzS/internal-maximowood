@@ -10,8 +10,13 @@
  *    social links (settings.json) and HTML designs.
  *  - Everyone signed in publishes their own signature images: exactly the hub's tiles at their
  *    exact pixel sizes, in a new folder, so the bucket can't be used to host arbitrary files.
- *  - Profile photo: only people the photo rules allow (signature_photo_access: by department,
- *    Sales by default, or by person). Only intranet admins change the rules.
+ *  - Profile photo: only people the photo rules allow (by department, Sales by default, or by
+ *    person). Only intranet admins change the rules.
+ *
+ * No database migration: the app creates its two storage buckets itself (service role) the first
+ * time they're needed. The public one holds what signatures show; the PRIVATE one
+ * ("signatures-private") holds the photo rules (photo-access.json) and each person's publish log
+ * (publishes/<user id>.json, also the hourly limit).
  *
  * Same file rules as the Apps Script publisher this replaces (Signature-HubV2/apps-script/Code.gs).
  */
@@ -19,6 +24,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isAdminUser } from "@/lib/admin";
 
 const SIGNATURE_BUCKET = "signatures";
+const PRIVATE_BUCKET = "signatures-private";
 export const SIGNATURE_BRANDS = ["maximo", "gmx", "lumber"] as const;
 export type SignatureBrand = (typeof SIGNATURE_BRANDS)[number];
 
@@ -40,19 +46,110 @@ export async function canManageSignatures(supabase: SupabaseClient, user: User):
   return (await supabase.rpc("in_department", { dept: "marketing" })).data === true;
 }
 
+// ── Buckets (created by the app, no migration) ────────────────────────────────
+
+const BUCKETS = [
+  { id: SIGNATURE_BUCKET, public: true, fileSizeLimit: 3 * 1024 * 1024, allowedMimeTypes: ["image/png", "image/jpeg", "image/gif", "application/json", "text/plain"] },
+  { id: PRIVATE_BUCKET, public: false, fileSizeLimit: 1024 * 1024, allowedMimeTypes: ["application/json"] },
+];
+let storageReady: Promise<boolean> | null = null;
+
 /**
- * May this person put their own photo in the signature? Their people entry's departments or the
- * person themselves must be on signature_photo_access. Fails closed (no photo) on any error.
+ * Makes sure both buckets exist (once per server instance). False when they can't be created, or
+ * when a bucket with that name exists with the wrong visibility (never exposes the private one).
  */
+export function ensureSignatureStorage(admin: SupabaseClient): Promise<boolean> {
+  storageReady ??= (async () => {
+    for (const b of BUCKETS) {
+      const found = await admin.storage.getBucket(b.id);
+      if (found.data) {
+        if (found.data.public !== b.public) throw new Error(`bucket ${b.id} exists but is ${found.data.public ? "public" : "private"}`);
+        continue;
+      }
+      const made = await admin.storage.createBucket(b.id, { public: b.public, fileSizeLimit: b.fileSizeLimit, allowedMimeTypes: b.allowedMimeTypes });
+      if (made.error && !/exist/i.test(made.error.message)) throw made.error;
+    }
+    return true;
+  })().catch(e => {
+    console.error("signature storage set-up:", e instanceof Error ? e.message : e);
+    storageReady = null;   // try again on the next request
+    return false;
+  });
+  return storageReady;
+}
+
+async function readPrivateJSON<T>(admin: SupabaseClient, path: string): Promise<T | null> {
+  const { data, error } = await admin.storage.from(PRIVATE_BUCKET).download(path);
+  if (error) {
+    const status = Number((error as { status?: number; statusCode?: string | number }).status ?? (error as { statusCode?: string | number }).statusCode);
+    if (status === 400 || status === 404 || /not.?found/i.test(error.message)) return null;   // not written yet
+    throw error;
+  }
+  return JSON.parse(await data.text()) as T;
+}
+
+async function writePrivateJSON(admin: SupabaseClient, path: string, value: unknown) {
+  const { error } = await admin.storage.from(PRIVATE_BUCKET).upload(path, Buffer.from(JSON.stringify(value, null, 2)), {
+    contentType: "application/json",
+    cacheControl: "0",
+    upsert: true,
+  });
+  if (error) throw error;
+}
+
+// ── Photo rules ────────────────────────────────────────────────────────────────
+
+export type PhotoRules = { departments: string[]; people: string[]; updatedBy?: string; updatedAt?: string };
+/** Until an admin saves rules: Sales (the "commercial" department) can use a photo. */
+export const DEFAULT_PHOTO_RULES: PhotoRules = { departments: ["commercial"], people: [] };
+const PHOTO_RULES_PATH = "photo-access.json";
+
+export async function readPhotoRules(admin: SupabaseClient): Promise<PhotoRules> {
+  const saved = await readPrivateJSON<PhotoRules>(admin, PHOTO_RULES_PATH);
+  if (!saved) return DEFAULT_PHOTO_RULES;
+  return { ...saved, departments: Array.isArray(saved.departments) ? saved.departments : [], people: Array.isArray(saved.people) ? saved.people : [] };
+}
+
+export async function writePhotoRules(admin: SupabaseClient, rules: PhotoRules) {
+  await writePrivateJSON(admin, PHOTO_RULES_PATH, rules);
+}
+
+/** The rule itself: the person, or one of their departments, is on the list. */
+export function photoAllowedByRules(rules: PhotoRules, personId: string, departments: (string | null)[]): boolean {
+  return rules.people.includes(personId) || departments.some(d => !!d && rules.departments.includes(d));
+}
+
+/** May this person put their own photo in the signature? Fails closed (no photo) on any error. */
 export async function photoAllowedFor(admin: SupabaseClient, userId: string): Promise<boolean> {
-  const [person, rules] = await Promise.all([
-    admin.from("people").select("id, positions(department_id)").eq("user_id", userId).maybeSingle(),
-    admin.from("signature_photo_access").select("department_id, person_id"),
-  ]);
-  if (person.error || rules.error || !person.data) return false;
-  const p = person.data as { id: string; positions: { department_id: string | null }[] | null };
-  const depts = new Set((p.positions ?? []).map(x => x.department_id).filter(Boolean));
-  return (rules.data ?? []).some(r => r.person_id === p.id || (r.department_id && depts.has(r.department_id)));
+  try {
+    const [person, rules] = await Promise.all([
+      admin.from("people").select("id, positions(department_id)").eq("user_id", userId).maybeSingle(),
+      readPhotoRules(admin),
+    ]);
+    if (person.error || !person.data) return false;
+    const p = person.data as { id: string; positions: { department_id: string | null }[] | null };
+    return photoAllowedByRules(rules, p.id, (p.positions ?? []).map(x => x.department_id));
+  } catch (e) {
+    console.error("signature photo rules:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+// ── Publish log (private; also the hourly limit) ──────────────────────────────
+
+export const MAX_PUBLISHES_PER_PERSON_HOUR = 10;
+type PublishLog = { entries: { at: string; path: string; photo: boolean }[] };
+
+/** Logs a publish before it's saved, so every attempt counts; throws "rate" past the hourly limit. */
+export async function logPublish(admin: SupabaseClient, userId: string, path: string, photo: boolean) {
+  const file = `publishes/${userId}.json`;
+  const log = (await readPrivateJSON<PublishLog>(admin, file)) ?? { entries: [] };
+  const hourAgo = Date.now() - 3600_000;
+  if (log.entries.filter(e => Date.parse(e.at) > hourAgo).length >= MAX_PUBLISHES_PER_PERSON_HOUR) {
+    throw new SignatureError("rate", "You have published many signatures this hour. Please try again later.", 429);
+  }
+  log.entries = [...log.entries, { at: new Date().toISOString(), path, photo }].slice(-100);
+  await writePrivateJSON(admin, file, log);
 }
 
 // ── Shared files (managers) ────────────────────────────────────────────────────
@@ -126,7 +223,6 @@ export const SIGNATURE_TILES: Record<string, { type: "image/png" | "image/jpeg";
 };
 const PHOTO_TILE = "profile.jpg";
 const MAX_TILE_BYTES = 200 * 1024;   // the real tiles are 1–60 KB
-export const MAX_PUBLISHES_PER_PERSON_HOUR = 10;
 
 export function checkSignature(body: { brand?: unknown; folder?: unknown; files?: unknown }) {
   const brand = body.brand as SignatureBrand;

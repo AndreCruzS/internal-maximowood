@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { canManageSignatures, checkSharedFiles, saveFiles, SignatureError } from "@/server/signatureHub";
+import { canManageSignatures, checkSharedFiles, ensureSignatureStorage, saveFiles, SignatureError } from "@/server/signatureHub";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Only intranet admins and Marketing can do this.", code: "forbidden" }, { status: 403 });
   }
   const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ error: "Signature storage isn't set up on the server yet.", code: "not-configured" }, { status: 503 });
+  if (!admin || !(await ensureSignatureStorage(admin))) return NextResponse.json({ error: "Signature storage isn't set up on the server yet.", code: "not-configured" }, { status: 503 });
 
   try {
     const body = await request.json().catch(() => ({}));
