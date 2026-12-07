@@ -7,6 +7,7 @@ import {
   Factory,
   Handshake,
   Landmark,
+  Mail,
   Megaphone,
   Monitor,
   Package,
@@ -150,6 +151,7 @@ export const TOOLS: Tool[] = [
   { name: "Refer a Candidate", description: "Refer someone for an open role", icon: UserPlus, href: "/refer", department: "hr", company: "gmx" },
   { name: "Time Off & Pay", description: "Request time off, approve your team's, and pay & benefits in Rippling", icon: CalendarCheck, href: "/hr", department: "hr", company: "gmx", pinned: true },
   { name: "Holidays & Absences", description: "Office holidays, opening hours and time off", icon: CalendarRange, href: "/holidays", department: "hr", company: "gmx" },
+  { name: "Email Signature", description: "Your Gmail signature, filled in from your profile", icon: Mail, href: "/signatures", department: "marketing", alsoIn: ["it"], company: "gmx", pinned: true },
   { name: "Online Gallery", description: "Maximo photos and media library", icon: Images, href: "https://media.maximowood.com/", department: "marketing", company: "maximo", external: true },
 ];
 

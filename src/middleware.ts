@@ -11,6 +11,10 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PREFIXES.some(p => path === p || path.startsWith(`${p}/`));
 
+  // LOCAL PREVIEW ONLY (signatures-local branch): `next dev` with LOCAL_PREVIEW=1 and no Supabase.
+  // Inert in production (NODE_ENV is "production"). Remove before handing this work over.
+  if (process.env.NODE_ENV === "development" && process.env.LOCAL_PREVIEW === "1") return NextResponse.next();
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
