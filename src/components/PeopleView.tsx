@@ -52,6 +52,8 @@ export type Position = {
   sort: number;
   /** 1 partner/C-level … 6 intern; null = from the title (migration 0020). */
   level?: number | null;
+  /** Not placed yet: shown in its company group on the org chart (migration 0048). */
+  placeholder?: boolean;
 };
 
 const initials = (name: string) =>

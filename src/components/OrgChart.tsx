@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Maximize2, Minus, Plus } from "lucide-react";
+import { Building2, ChevronDown, ChevronUp, Maximize2, Minus, Plus } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
 import { fmt } from "@/lib/i18n/locale";
 import { deptName } from "@/lib/i18n/text";
@@ -15,7 +15,9 @@ const DEFAULT_DEPTH = 2; // levels expanded below the GMX root on first load
 /** Height of one row of the chart (card + connectors), so each seniority level gets its own row. */
 const ROW = 244; // li padding 28 + ul padding 28 + photo overhang 32 + card 156
 
-type Tree = { children: Map<string, Position[]>; roots: Position[]; base: number };
+/** People not placed yet (W2 roster, migration 0048), one collapsible card per company. */
+type Group = { key: string; label: string; members: Position[]; level: number };
+type Tree = { children: Map<string, Position[]>; roots: Position[]; groups: Group[]; base: number };
 
 /** Whale-style org chart: top-down cards, collapsible branches, zoom/pan canvas, detail panel. */
 export default function OrgChart({ people, positions, dept, isAdmin = false }: { people: Person[]; positions: Position[]; dept: string; isAdmin?: boolean }) {
@@ -34,15 +36,24 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
     const ids = new Set(scope.map(p => p.id));
     const children = new Map<string, Position[]>();
     const roots: Position[] = [];
+    const byGroup = new Map<string, Position[]>();
+    const managers = new Set(scope.map(p => p.reports_to));
     for (const p of scope) {
       if (p.reports_to && ids.has(p.reports_to)) children.set(p.reports_to, [...(children.get(p.reports_to) ?? []), p]);
+      else if (p.placeholder && !managers.has(p.id)) byGroup.set(p.team || "—", [...(byGroup.get(p.team || "—") ?? []), p]);
       else roots.push(p);
     }
+    const groups: Group[] = [...byGroup].map(([label, members]) => ({
+      key: `group:${label}`,
+      label,
+      members: members.sort((a, b) => a.sort - b.sort),
+      level: Math.max(1, Math.min(...members.map(levelOf)) - 1),
+    }));
     // Every top-level person hangs off the GMX box on the row of their level: partners on top,
     // then every C-level on one row, every director on the next, and so on.
     roots.sort((a, b) => levelOf(a) - levelOf(b) || Number(!!a.department_id) - Number(!!b.department_id) || a.sort - b.sort);
     for (const list of children.values()) list.sort((a, b) => a.sort - b.sort);
-    return { children, roots, base: Math.min(...roots.map(levelOf)) };
+    return { children, roots, groups, base: Math.min(...roots.map(levelOf), ...groups.map(g => g.level)) };
   }, [positions, dept]);
 
   // Collapsed branches: everything deeper than DEFAULT_DEPTH starts collapsed.
@@ -54,6 +65,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
       kids.forEach(k => walk(k, depth + 1));
     };
     tree.roots.forEach(r => walk(r, 1));
+    tree.groups.forEach(g => out.add(g.key));
     return out;
   }, [tree]);
   const [collapsedState, setCollapsed] = useState<{ key: Tree; set: Set<string> } | null>(null);
@@ -65,7 +77,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
     setCollapsed({ key: tree, set: next });
   };
   const expandAll = () => setCollapsed({ key: tree, set: new Set() });
-  const collapseAll = () => setCollapsed({ key: tree, set: new Set(positions.map(p => p.id)) });
+  const collapseAll = () => setCollapsed({ key: tree, set: new Set([...positions.map(p => p.id), ...tree.groups.map(g => g.key)]) });
 
   // ── Zoom / pan ────────────────────────────────────────────────────────────
   const viewport = useRef<HTMLDivElement>(null);
@@ -117,54 +129,102 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
   // ── Detail panel ──────────────────────────────────────────────────────────
   const [selected, setSelected] = useState<Position | null>(null);
 
+  /** The card itself: photo, name, title, department. */
+  const box = (p: Position, person: Person, color: string) => (
+    <button
+      type="button"
+      onClick={() => !drag.current?.moved && setSelected(p)}
+      className="relative block h-[156px] w-56 rounded-xl border-2 bg-white px-4 pb-4 pt-10 text-center shadow-sm transition-shadow hover:shadow-md"
+      style={{ borderColor: `${color}55` }}
+    >
+      <span className="absolute -top-8 left-1/2 -translate-x-1/2">
+        <Photo person={person} size={60} color={color} />
+      </span>
+      <span className="block truncate font-black text-gray-900">{person.full_name}</span>
+      <span className="mt-0.5 line-clamp-2 block min-h-8 text-xs leading-4 text-gray-500" title={p.title}>{p.title}</span>
+      <span className="mt-2 block truncate text-xs font-bold" style={{ color }}>
+        {deptTeam(p.department_id, p.team)}
+      </span>
+      {!person.user_id && <span className="mt-1 block text-[10px] text-gray-400">{t.people.notSignedIn}</span>}
+      <span className="absolute inset-x-0 bottom-0 h-1 rounded-b-[10px]" style={{ background: color }} />
+    </button>
+  );
+
+  /** The ↓/↑ button under a card that has a branch. */
+  const toggleButton = (id: string, n: number, name: string, color: string) => {
+    const isCollapsed = collapsed.has(id);
+    return (
+      <button
+        type="button"
+        onClick={() => toggle(id)}
+        className="absolute -bottom-3.5 left-1/2 z-10 flex h-7 -translate-x-1/2 items-center gap-1 rounded-full border-2 bg-white px-2.5 text-xs font-black text-gray-700 hover:bg-gray-50"
+        style={{ borderColor: `${color}88` }}
+        aria-expanded={!isCollapsed}
+        aria-label={fmt(isCollapsed ? t.people.showReports : t.people.hideReports, { n, name })}
+      >
+        {n}
+        {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+      </button>
+    );
+  };
+
+  /** Rows that are skipped become a longer connector, so levels line up. */
+  const gapLine = (gap: number) =>
+    gap > 0 && <span aria-hidden className="block w-0 border-l-[1.5px] border-[#cbd5d1]" style={{ height: gap * ROW }} />;
+
   /**
    * One card and its branch. `parentLevel` is the manager's level (for the top row, one above the
-   * most senior root): rows that are skipped become a longer connector, so levels line up.
+   * most senior root).
    */
   const card = (p: Position, parentLevel: number) => {
     const person = peopleById.get(p.person_id);
     if (!person) return null;
     const level = levelOf(p);
-    const gap = Math.max(0, level - parentLevel - 1);
     const color = colorOf(p.department_id);
     const kids = tree.children.get(p.id) ?? [];
-    const isCollapsed = collapsed.has(p.id);
     return (
       <li key={p.id}>
-        {gap > 0 && <span aria-hidden className="block w-0 border-l-[1.5px] border-[#cbd5d1]" style={{ height: gap * ROW }} />}
+        {gapLine(level - parentLevel - 1)}
+        <div className="relative pt-8">
+          {box(p, person, color)}
+          {kids.length > 0 && toggleButton(p.id, kids.length, person.full_name, color)}
+        </div>
+        {kids.length > 0 && !collapsed.has(p.id) && <ul>{kids.map(k => card(k, level))}</ul>}
+      </li>
+    );
+  };
+
+  /** A company's people who aren't placed yet: one card that opens to a grid of them. */
+  const groupCard = (g: Group, parentLevel: number) => {
+    const color = "#64748b";
+    return (
+      <li key={g.key}>
+        {gapLine(g.level - parentLevel - 1)}
         <div className="relative pt-8">
           <button
             type="button"
-            onClick={() => !drag.current?.moved && setSelected(p)}
-            className="relative block h-[156px] w-56 rounded-xl border-2 bg-white px-4 pb-4 pt-10 text-center shadow-sm transition-shadow hover:shadow-md"
-            style={{ borderColor: `${color}55` }}
+            onClick={() => !drag.current?.moved && toggle(g.key)}
+            className="relative flex h-[156px] w-56 flex-col items-center justify-center rounded-xl border-2 border-dashed bg-white px-4 text-center shadow-sm transition-shadow hover:shadow-md"
+            style={{ borderColor: `${color}66` }}
           >
-            <span className="absolute -top-8 left-1/2 -translate-x-1/2">
-              <Photo person={person} size={60} color={color} />
-            </span>
-            <span className="block truncate font-black text-gray-900">{person.full_name}</span>
-            <span className="mt-0.5 line-clamp-2 block min-h-8 text-xs leading-4 text-gray-500" title={p.title}>{p.title}</span>
-            <span className="mt-2 block truncate text-xs font-bold" style={{ color }}>
-              {deptTeam(p.department_id, p.team)}
-            </span>
-            {!person.user_id && <span className="mt-1 block text-[10px] text-gray-400">{t.people.notSignedIn}</span>}
-            <span className="absolute inset-x-0 bottom-0 h-1 rounded-b-[10px]" style={{ background: color }} />
+            <Building2 className="h-8 w-8 text-gray-400" />
+            <span className="mt-2 block max-w-full truncate font-black text-gray-900">{g.label}</span>
+            <span className="mt-0.5 block text-xs text-gray-500">{fmt(t.people.notPlacedYet, { n: g.members.length })}</span>
+            <span className="mt-1 block text-[10px] leading-3 text-gray-400">{t.people.placedOnSignIn}</span>
           </button>
-          {kids.length > 0 && (
-            <button
-              type="button"
-              onClick={() => toggle(p.id)}
-              className="absolute -bottom-3.5 left-1/2 z-10 flex h-7 -translate-x-1/2 items-center gap-1 rounded-full border-2 bg-white px-2.5 text-xs font-black text-gray-700 hover:bg-gray-50"
-              style={{ borderColor: `${color}88` }}
-              aria-expanded={!isCollapsed}
-              aria-label={fmt(isCollapsed ? t.people.showReports : t.people.hideReports, { n: kids.length, name: person.full_name })}
-            >
-              {kids.length}
-              {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-            </button>
-          )}
+          {toggleButton(g.key, g.members.length, g.label, color)}
         </div>
-        {kids.length > 0 && !isCollapsed && <ul>{kids.map(k => card(k, level))}</ul>}
+        {!collapsed.has(g.key) && (
+          <div className="flex flex-col items-center">
+            <span aria-hidden className="block h-7 w-0 border-l-[1.5px] border-[#cbd5d1]" />
+            <div className="grid grid-cols-4 gap-x-4 gap-y-2 rounded-2xl border-2 border-dashed border-[#cbd5d1] p-4">
+              {g.members.map(p => {
+                const person = peopleById.get(p.person_id);
+                return person && <div key={p.id} className="relative pt-8">{box(p, person, colorOf(p.department_id))}</div>;
+              })}
+            </div>
+          </div>
+        )}
       </li>
     );
   };
@@ -210,7 +270,7 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
         }}
       >
         <div ref={canvas} className="orgchart inline-block origin-top-left px-6 pb-10" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
-          {tree.roots.length === 0 ? (
+          {tree.roots.length + tree.groups.length === 0 ? (
             <p className="p-10 text-sm text-gray-500">{t.people.noOne}</p>
           ) : (
             <ul>
@@ -219,7 +279,10 @@ export default function OrgChart({ people, positions, dept, isAdmin = false }: {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/brand/gmx-logo-color.png" alt="GMX Group" className="mx-auto h-8 w-auto" />
                 </div>
-                <ul>{tree.roots.map(r => card(r, tree.base - 1))}</ul>
+                <ul>
+                  {tree.roots.map(r => card(r, tree.base - 1))}
+                  {tree.groups.map(g => groupCard(g, tree.base - 1))}
+                </ul>
               </li>
             </ul>
           )}

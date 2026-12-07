@@ -32,7 +32,7 @@ export type WelcomePerson = {
   user_id: string | null;
   email: string | null;
 };
-export type WelcomePosition = { id: string; person_id: string; title: string; department_id: string | null; team: string | null; reports_to: string | null; sort: number };
+export type WelcomePosition = { id: string; person_id: string; title: string; department_id: string | null; team: string | null; reports_to: string | null; sort: number; placeholder?: boolean };
 type Relation = "superior" | "peer" | "report";
 
 const field = "h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-[15px] outline-none focus:border-[#009f67] focus:ring-2 focus:ring-[#009f67]/15";
@@ -93,7 +93,9 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
   const set = (p: Partial<typeof d>) => setD(x => ({ ...x, ...p }));
   // One or more positions (title + department); "leadership" = no department.
   type Pos = { id?: string; title: string; department: string };
-  const toPos = (p: WelcomePosition): Pos => ({ id: p.id, title: p.title, department: p.department_id ?? "leadership" });
+  // A placeholder ("Employee · <company>") asks for the real title and department.
+  const toPos = (p: WelcomePosition): Pos =>
+    p.placeholder ? { id: p.id, title: "", department: "" } : { id: p.id, title: p.title, department: p.department_id ?? "leadership" };
   const [roles, setRoles] = useState<Pos[]>(myPositions.length ? myPositions.map(toPos) : [{ title: "", department: "" }]);
   const setRole = (i: number, patch: Partial<Pos>) => setRoles(list => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const [showAll, setShowAll] = useState(false);

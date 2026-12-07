@@ -22,7 +22,7 @@ export default async function WelcomePage() {
       .select("id, full_name, first_name, last_name, nickname, nationality, location, live_country, live_city, office, languages, companies, birth_month, birth_day, start_date, start_year, user_id, email")
       .eq("active", true)
       .order("full_name"),
-    supabase.from("positions").select("id, person_id, title, department_id, team, reports_to, sort").order("sort"),
+    supabase.from("positions").select("id, person_id, title, department_id, team, reports_to, sort, placeholder").order("sort"),
     supabase.from("team_relations").select("person_id, other_person_id, relation"),
   ]);
   const all = (people.data as WelcomePerson[] | null) ?? [];
