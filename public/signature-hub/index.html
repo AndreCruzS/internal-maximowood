@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1nCNp5e78Su6I+2Dw3P3CvhVztjkTJD/XOoV9K/jEos=' 'sha256-vxmP6jREE59jM/gAJyLUsBKK0OK8cH3tK0aJkkJ8OxU=' 'sha256-vBho/0wW5Lr9oMOsqFKW9rBVweDMT7lWr75ETVf78iw=' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; font-src data:; img-src 'self' data: blob: https://*.github.io https://*.supabase.co; connect-src 'self' https://api.github.com https://*.github.io https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://gmail.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1nCNp5e78Su6I+2Dw3P3CvhVztjkTJD/XOoV9K/jEos=' 'sha256-vxmP6jREE59jM/gAJyLUsBKK0OK8cH3tK0aJkkJ8OxU=' 'sha256-obfHs8xhZMZqjK/mGyoCnJ8yvdxN/aWp5x635v33rBE=' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; font-src data:; img-src 'self' data: blob: https://*.github.io https://*.supabase.co; connect-src 'self' https://api.github.com https://*.github.io https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://gmail.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MAXIMO WOOD — Email Signature Hub</title>
@@ -532,7 +532,7 @@
 
     <div class="section" id="photo-rules-section" hidden>
       <h2>Profile photo access</h2>
-      <p class="subtle" style="margin-top:0">Who can add their own photo to the signature. Everyone else uses the brand image and doesn't see the photo option. Only intranet admins see and change this.</p>
+      <p class="subtle" style="margin-top:0">Who can add their own photo to the signature. Everyone else uses the brand image and doesn't see the photo option. Only signature hub admins see and change this.</p>
       <div class="lab">Departments</div>
       <div class="photo-rules-depts" id="photo-rules-depts"></div>
       <div class="field" style="margin-top:14px"><label class="lab" for="photo-rules-person">Also allowed: people</label>
@@ -2737,7 +2737,7 @@ function applyIntranetProfile(d){
 function bannerLinkFor(b, base){ return INTRANET && INTRANET.linkUrl ? INTRANET.linkUrl+b : base+"go/"+b+"/"; }
 function canPublishAdmin(){ return INTRANET ? isAdmin() : !!tokenEl.value.trim() && !!repoOf(getBase()); }
 function adminPublishHint(){
-  return INTRANET ? "Only intranet admins and Marketing can publish this."
+  return INTRANET ? "Only signature hub admins can publish this."
     : !tokenEl.value.trim() ? "Paste the GitHub token in Hosting & Gmail first."
     : "The Base URL must be a GitHub Pages address (…github.io/repo/).";
 }
@@ -2775,7 +2775,7 @@ async function publishViaIntranet(){
   }finally{ pubBtn.disabled=false; }
 }
 
-/* ---------- profile photo access (intranet admins only) ----------
+/* ---------- profile photo access (signature hub admins only) ----------
    Who may add their own photo: whole departments (Sales by default) and single people. The
    intranet keeps the rules and checks them again when someone publishes with a photo. */
 var photoRules=null;   // {departments:[{id,name}], people:[{id,name}], allowed:{departments:Set, people:Set}}

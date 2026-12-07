@@ -6,12 +6,12 @@
  * iframe on /signatures) sends files to /api/signatures/*, and these checks decide what may be
  * saved. Writes use the service role.
  *
- *  - Managers (intranet admins and Marketing) publish the shared files: banners, brand images,
- *    social links (settings.json) and HTML designs.
+ *  - Signature hub admins (a fixed list, SIGNATURE_HUB_ADMINS below) publish the shared files:
+ *    banners, brand images, social links (settings.json) and HTML designs, and set the photo rules.
  *  - Everyone signed in publishes their own signature images: exactly the hub's tiles at their
  *    exact pixel sizes, in a new folder, so the bucket can't be used to host arbitrary files.
  *  - Profile photo: only people the photo rules allow (by department, Sales by default, or by
- *    person). Only intranet admins change the rules.
+ *    person).
  *
  * No database migration: the app creates its two storage buckets itself (service role) the first
  * time they're needed. The public one holds what signatures show; the PRIVATE one
@@ -21,7 +21,6 @@
  * Same file rules as the Apps Script publisher this replaces (Signature-HubV2/apps-script/Code.gs).
  */
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { isAdminUser } from "@/lib/admin";
 
 const SIGNATURE_BUCKET = "signatures";
 const PRIVATE_BUCKET = "signatures-private";
@@ -34,16 +33,22 @@ export function signaturePublicBase(): string | null {
   return url ? `${url.replace(/\/+$/, "")}/storage/v1/object/public/${SIGNATURE_BUCKET}/` : null;
 }
 
-/** Intranet admins (env list or the admin role). Only they change who may use a photo. */
-export async function isIntranetAdmin(supabase: SupabaseClient, user: User): Promise<boolean> {
-  if (isAdminUser(user)) return true;
-  return (await supabase.rpc("is_admin")).data === true;
-}
+/**
+ * The ONLY signature hub admins (banners, links, designs, photo rules). Deliberately a fixed list,
+ * not intranet admins or a department: decided 2026-12-07. Each person's company addresses (the
+ * dotted and undotted forms are the same Google account). Change it with a pull request.
+ */
+export const SIGNATURE_HUB_ADMINS: Record<string, string[]> = {
+  "Marcello Peruzzo": ["marcello.peruzzo@gmxgroup.com", "marcelloperuzzo@gmxgroup.com", "partner@gmxgroup.com"],
+  "Anna Miguel": ["anna.miguel@gmxgroup.com", "annamiguel@gmxgroup.com"],
+  "Gabriela Traya": ["gabriela.traya@gmxgroup.com", "gabrielatraya@gmxgroup.com"],
+  "Fernando Louzada": ["fernando@gmxgroup.com"],
+};
+const ADMIN_EMAILS = new Set(Object.values(SIGNATURE_HUB_ADMINS).flat().map(e => e.toLowerCase()));
 
-/** Who may publish the shared files: intranet admins and the Marketing team. */
-export async function canManageSignatures(supabase: SupabaseClient, user: User): Promise<boolean> {
-  if (await isIntranetAdmin(supabase, user)) return true;
-  return (await supabase.rpc("in_department", { dept: "marketing" })).data === true;
+export function isSignatureAdmin(user: Pick<User, "email"> | null | undefined): boolean {
+  const email = user?.email?.trim().toLowerCase();
+  return !!email && ADMIN_EMAILS.has(email);
 }
 
 // ── Buckets (created by the app, no migration) ────────────────────────────────

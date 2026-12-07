@@ -1,6 +1,6 @@
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { canManageSignatures, ensureSignatureStorage, isIntranetAdmin, photoAllowedFor, signaturePublicBase } from "@/server/signatureHub";
+import { ensureSignatureStorage, isSignatureAdmin, photoAllowedFor, signaturePublicBase } from "@/server/signatureHub";
 
 /** What the Email Signature hub needs about the signed-in person. */
 export type SignatureProfile = {
@@ -37,11 +37,11 @@ export type SignatureHubConfig = {
   api: string;
   baseUrl: string;
   email: string;
-  /** Manages banners, links and designs (intranet admins and Marketing). */
+  /** Manages banners, links and designs (the fixed signature hub admin list). */
   isAdmin: boolean;
   /** May put their own photo in the signature (photo rules; Sales by default). */
   photo: boolean;
-  /** Changes the photo rules (intranet admins only). */
+  /** Changes the photo rules (the same admin list). */
   canEditPhotoAccess: boolean;
   googleClientId: string | null;
 };
@@ -61,10 +61,9 @@ export async function getSignaturePage(): Promise<SignaturePage> {
   if (!user) return { profile: null, config: null };
   // the app creates its storage buckets itself; until that works (e.g. no service-role key), say so
   if (!(await ensureSignatureStorage(admin))) return { profile: null, config: null, setupPending: true };
-  const [person, manager, intranetAdmin, photo] = await Promise.all([
+  const hubAdmin = isSignatureAdmin(user);   // the fixed signature hub admin list (signatureHub.ts)
+  const [person, photo] = await Promise.all([
     supabase.from("people").select("full_name, phone, company_id, positions(title, sort)").eq("user_id", user.id).maybeSingle(),
-    canManageSignatures(supabase, user),
-    isIntranetAdmin(supabase, user),
     photoAllowedFor(admin, user.id),
   ]);
   return {
@@ -73,9 +72,9 @@ export async function getSignaturePage(): Promise<SignaturePage> {
       api: "/api/signatures",
       baseUrl,
       email: user.email ?? "",
-      isAdmin: manager,
+      isAdmin: hubAdmin,
       photo,
-      canEditPhotoAccess: intranetAdmin,
+      canEditPhotoAccess: hubAdmin,
       googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || null,
     },
   };
