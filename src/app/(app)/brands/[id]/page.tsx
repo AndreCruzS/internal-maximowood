@@ -52,7 +52,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
       links={(brandLinks.data as BrandLink[] | null) ?? []}
       docs={docRows.filter(l => l.kind !== "web_app")}
       tools={[
-        ...TOOLS.filter(x => x.company === id).map(x => ({ name: x.name, description: x.description, href: x.href, department: x.department as string, external: !!x.external })),
+        ...TOOLS.filter(x => x.company === id || x.allBrands).map(x => ({ name: x.name, description: x.description, href: x.href, department: x.department as string, external: !!x.external })),
         ...docRows.filter(l => l.kind === "web_app").map(l => ({ name: l.title, description: l.description, href: l.url, department: l.department_id ?? "", external: true })),
       ]}
       playbooks={(playbooks.data as Playbook[] | null) ?? []}
