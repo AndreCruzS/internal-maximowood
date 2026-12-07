@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { ensureSignatureStorage, isIntranetAdmin, readPhotoRules, writePhotoRules } from "@/server/signatureHub";
+import { ensureSignatureStorage, isSignatureAdmin, readPhotoRules, writePhotoRules } from "@/server/signatureHub";
 
 export const dynamic = "force-dynamic";
 
-/** Only intranet admins see or change who may put their own photo in the signature. */
+/** Only signature hub admins see or change who may put their own photo in the signature. */
 async function gate() {
   const supabase = await getSupabaseServer();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   if (!supabase || !user) return { error: NextResponse.json({ error: "Please sign in again.", code: "auth" }, { status: 401 }) };
-  if (!(await isIntranetAdmin(supabase, user))) {
-    return { error: NextResponse.json({ error: "Only intranet admins can change who uses a photo.", code: "forbidden" }, { status: 403 }) };
+  if (!isSignatureAdmin(user)) {
+    return { error: NextResponse.json({ error: "Only signature hub admins can change who uses a photo.", code: "forbidden" }, { status: 403 }) };
   }
   const admin = getSupabaseAdmin();
   if (!admin || !(await ensureSignatureStorage(admin))) {

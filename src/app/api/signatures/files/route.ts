@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { canManageSignatures, checkSharedFiles, ensureSignatureStorage, saveFiles, SignatureError } from "@/server/signatureHub";
+import { checkSharedFiles, ensureSignatureStorage, isSignatureAdmin, saveFiles, SignatureError } from "@/server/signatureHub";
 
 export const dynamic = "force-dynamic";
 
-// ── POST — a manager publishes shared signature files (banners, links, designs) ──
+// ── POST — a signature hub admin publishes shared signature files (banners, links, designs) ──
 export async function POST(request: Request) {
   const supabase = await getSupabaseServer();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   if (!supabase || !user) return NextResponse.json({ error: "Please sign in again.", code: "auth" }, { status: 401 });
-  if (!(await canManageSignatures(supabase, user))) {
-    return NextResponse.json({ error: "Only intranet admins and Marketing can do this.", code: "forbidden" }, { status: 403 });
+  if (!isSignatureAdmin(user)) {
+    return NextResponse.json({ error: "Only signature hub admins can do this.", code: "forbidden" }, { status: 403 });
   }
   const admin = getSupabaseAdmin();
   if (!admin || !(await ensureSignatureStorage(admin))) return NextResponse.json({ error: "Signature storage isn't set up on the server yet.", code: "not-configured" }, { status: 503 });

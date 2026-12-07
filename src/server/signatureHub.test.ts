@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   checkSharedFiles, checkSignature, DEFAULT_PHOTO_RULES, ensureSignatureStorage, imageSize, logPublish, photoAllowedByRules,
-  readPhotoRules, SIGNATURE_TILES, SignatureError, writePhotoRules,
+  isSignatureAdmin, readPhotoRules, SIGNATURE_TILES, SignatureError, writePhotoRules,
 } from "./signatureHub";
 
 /** Just enough of a PNG / JPEG for the size check (signature + header with the dimensions). */
@@ -115,5 +115,17 @@ describe("storage set-up and publish log", () => {
     expect(await readPhotoRules(f.admin)).toEqual(DEFAULT_PHOTO_RULES);
     await writePhotoRules(f.admin, { departments: ["marketing"], people: [] });
     expect((await readPhotoRules(f.admin)).departments).toEqual(["marketing"]);
+  });
+});
+
+describe("signature hub admins (fixed list)", () => {
+  it("only the four people, by any of their company addresses", () => {
+    expect(isSignatureAdmin({ email: "Anna.Miguel@gmxgroup.com" })).toBe(true);
+    expect(isSignatureAdmin({ email: "gabrielatraya@gmxgroup.com" })).toBe(true);
+    expect(isSignatureAdmin({ email: "fernando@gmxgroup.com" })).toBe(true);
+    expect(isSignatureAdmin({ email: "marcello.peruzzo@gmxgroup.com" })).toBe(true);
+    expect(isSignatureAdmin({ email: "someone.from.marketing@gmxgroup.com" })).toBe(false);
+    expect(isSignatureAdmin({ email: "" })).toBe(false);
+    expect(isSignatureAdmin(null)).toBe(false);
   });
 });
