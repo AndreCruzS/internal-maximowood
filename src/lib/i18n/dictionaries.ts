@@ -402,6 +402,10 @@ const en = {
     title: "Help & FAQ", subtitle: "Answers to common questions, by department.", empty: "No questions yet.",
     add: "Add a question", question: "Question", answer: "Answer", department: "Department", general: "General (GMX Group)",
     search: "Search questions…", language: "Written in",
+    autoNote: "Write it in any language: Portuguese, English and Spanish versions are made automatically.",
+    translating: "Translating into the other languages…", translatedAll: "Saved in Portuguese, English and Spanish.",
+    translateLater: "Saved. The translation didn't work this time ({error}); it will be retried tonight.",
+    autoTranslated: "Translated automatically",
   },
   kudos: {
     addGif: "Add the Good Job GIF", messageOptional: "Add a note (optional)", gifAdded: "Good Job GIF added", gifAlt: "Good job!",
@@ -1637,6 +1641,10 @@ const es: Dict = {
     title: "Ayuda y FAQ", subtitle: "Respuestas a preguntas frecuentes, por departamento.", empty: "Aún no hay preguntas.",
     add: "Agregar una pregunta", question: "Pregunta", answer: "Respuesta", department: "Departamento", general: "General (GMX Group)",
     search: "Buscar preguntas…", language: "Escrito en",
+    autoNote: "Escríbela en cualquier idioma: las versiones en portugués, inglés y español se crean automáticamente.",
+    translating: "Traduciendo a los otros idiomas…", translatedAll: "Guardada en portugués, inglés y español.",
+    translateLater: "Guardada. La traducción no funcionó esta vez ({error}); se volverá a intentar esta noche.",
+    autoTranslated: "Traducida automáticamente",
   },
   kudos: {
     addGif: "Agregar el GIF de Buen trabajo", messageOptional: "Agrega una nota (opcional)", gifAdded: "GIF de Buen trabajo agregado", gifAlt: "¡Buen trabajo!",
@@ -2870,6 +2878,10 @@ const pt: Dict = {
     title: "Ajuda e FAQ", subtitle: "Respostas para dúvidas comuns, por departamento.", empty: "Ainda não há perguntas.",
     add: "Adicionar uma pergunta", question: "Pergunta", answer: "Resposta", department: "Departamento", general: "Geral (GMX Group)",
     search: "Buscar perguntas…", language: "Escrito em",
+    autoNote: "Escreva em qualquer idioma: as versões em português, inglês e espanhol são criadas automaticamente.",
+    translating: "Traduzindo para os outros idiomas…", translatedAll: "Salva em português, inglês e espanhol.",
+    translateLater: "Salva. A tradução não funcionou desta vez ({error}); vamos tentar de novo esta noite.",
+    autoTranslated: "Traduzida automaticamente",
   },
   kudos: {
     addGif: "Adicionar o GIF de Bom trabalho", messageOptional: "Adicione uma nota (opcional)", gifAdded: "GIF de Bom trabalho adicionado", gifAlt: "Bom trabalho!",

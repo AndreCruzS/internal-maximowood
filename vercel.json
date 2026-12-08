@@ -18,6 +18,10 @@
     {
       "path": "/api/cron/vendor-reviews",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/faq-translations",
+      "schedule": "0 8 * * *"
     }
   ]
 }

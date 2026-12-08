@@ -1,29 +1,19 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { getVercelOidcToken } from "@vercel/oidc";
+import type Anthropic from "@anthropic-ai/sdk";
 import mammoth from "mammoth";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { claude, claudeConfigured } from "@/server/claude";
 import { DOCX_TYPE, SECTION_KEYS, TEMPLATE_SPEC, type PlaybookTemplate } from "@/lib/playbooks";
 
 /**
  * Turn a document (PDF, Word .docx, or an image such as a PNG screenshot) into a draft playbook: Claude reads it and fills in the intranet's template
  * (type, purpose, scope, roles, numbered steps, definitions…), keeping the original wording. Used by the
  * PDF upload and the Google Drive folder import.
- *
- * Calls Claude through Vercel AI Gateway (billed to the Vercel team; on Vercel it signs in with the
- * deployment's OIDC token, so no key is needed; locally set AI_GATEWAY_API_KEY or run `vercel env pull`).
- * If ANTHROPIC_API_KEY is set, it calls the Claude API directly instead.
+ * Claude setup (AI Gateway or a direct key): src/server/claude.ts.
  */
 
-const direct = () => Boolean(process.env.ANTHROPIC_API_KEY);
-export const importConfigured = () => direct() || Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
-
-async function claude(): Promise<{ client: Anthropic; model: string }> {
-  if (direct()) return { client: new Anthropic(), model: "claude-opus-5-5" };
-  const apiKey = process.env.AI_GATEWAY_API_KEY || (await getVercelOidcToken());
-  return { client: new Anthropic({ apiKey, baseURL: "https://ai-gateway.vercel.sh" }), model: "anthropic/claude-opus-5.5" };
-}
+export const importConfigured = claudeConfigured;
 
 const Draft = z.object({
   template: z.enum(["sop_detailed", "sop_simple", "policy"]).describe(
