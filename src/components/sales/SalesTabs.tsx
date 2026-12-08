@@ -5,19 +5,21 @@ import { usePathname } from "next/navigation";
 import { Building2, Calculator, ClipboardCheck, FileText } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
 import { deptName } from "@/lib/i18n/text";
+import { TOOLS } from "@/lib/intranet";
 import type { Dict } from "@/lib/i18n/dictionaries";
 
 const TOOL_PAGES: Record<string, keyof Dict["tools"]> = { "/tally": "/tally", "/pricing": "/pricing", "/inventory": "/inventory", "/checklists": "/checklists" };
 
-/** "Commercial / Sales › Maximo › Quote Builder" above Maximo's tools. */
+/** "Commercial / Sales › Maximo › Quote Builder" above Maximo's tools (Inventory: "Logistics › Maximo › Inventory"). */
 export function SalesCrumbs() {
   const { t } = useI18n();
   const path = usePathname();
   const key = TOOL_PAGES[path] ?? (path.startsWith("/checklists/") ? "/checklists" : undefined);
   const page = key ? t.tools[key]?.name : t.sales.label;
+  const dept = TOOLS.find(x => x.href === path)?.department ?? "commercial";
   return (
     <p className="text-xs text-gray-500">
-      <Link href="/departments/commercial" className="hover:text-gray-900 hover:underline">{deptName(t, "commercial")}</Link>
+      <Link href={`/departments/${dept}`} className="hover:text-gray-900 hover:underline">{deptName(t, dept)}</Link>
       <span className="mx-1.5">›</span>
       <span>Maximo</span>
       <span className="mx-1.5">›</span>

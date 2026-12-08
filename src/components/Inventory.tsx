@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useInventory } from "@/lib/api";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useArrivals, useInventory } from "@/lib/api";
+import { loadMatchesStock, matchesSearch, type ArrivalRow } from "@/lib/arrivals";
+import Arrivals, { etaLabel, todayIso } from "@/components/inventory/Arrivals";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, Package, Search, AlertCircle, MapPin, Database } from "lucide-react";
+import { RefreshCw, Package, Search, AlertCircle, MapPin, Database, Ship, ArrowRight } from "lucide-react";
 
 const GOLD = "#009f67"; // GMX Forest Green (accent)
 const BLACK = "#1A1A1A";
@@ -33,7 +36,50 @@ type InventoryItem = {
   isUnmapped: boolean;
 };
 
+/** Inventory: what's in stock now, and (Arrivals) what's on the way. The tab is in the URL (?tab=arrivals). */
 export default function Inventory() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const tab = params.get("tab") === "arrivals" ? "arrivals" : "stock";
+  const [arrivalsSearch, setArrivalsSearch] = useState("");
+  const { data: arrivals } = useArrivals();
+  const onTheWay = (arrivals?.loads ?? []).filter(l => l.forStock);
+
+  const go = (next: "stock" | "arrivals", search = "") => {
+    setArrivalsSearch(search);
+    router.replace(next === "arrivals" ? `${path}?tab=arrivals` : path, { scroll: false });
+  };
+
+  return (
+    <div className="space-y-6">
+      <nav aria-label="Inventory" className="flex w-full rounded-full border border-gray-200 bg-gray-100 p-1 sm:w-auto sm:self-start sm:inline-flex">
+        {([
+          { id: "stock", label: "Current Stock", icon: Package },
+          { id: "arrivals", label: "Arrivals", icon: Ship, count: onTheWay.length },
+        ] as const).map(x => {
+          const on = tab === x.id;
+          return (
+            <button key={x.id} onClick={() => go(x.id)} aria-current={on ? "page" : undefined}
+              className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide transition-all sm:flex-none sm:px-5 sm:text-sm ${
+                on ? "bg-[#009f67] text-white shadow-sm" : "text-gray-500 hover:bg-white hover:text-gray-900"
+              }`}>
+              <x.icon className="h-4 w-4" /> {x.label}
+              {"count" in x && x.count > 0 && (
+                <span className={`rounded-full px-1.5 text-[10px] ${on ? "bg-white/25" : "bg-gray-200 text-gray-600"}`}>{x.count}</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+      {tab === "arrivals"
+        ? <Arrivals key={arrivalsSearch} initialSearch={arrivalsSearch} />
+        : <CurrentStock onTheWay={onTheWay} onShowArrivals={search => go("arrivals", search)} />}
+    </div>
+  );
+}
+
+function CurrentStock({ onTheWay, onShowArrivals }: { onTheWay: ArrivalRow[]; onShowArrivals: (search: string) => void }) {
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterSpecie, setFilterSpecie] = useState("all");
   const [filterModel, setFilterModel] = useState("all");
@@ -73,6 +119,15 @@ export default function Inventory() {
       }, 0),
     [filtered, filterBranch],
   );
+
+  const today = todayIso();
+  /** Loads coming to stock that restock a card (same species, size and profile), soonest first. */
+  const arrivingFor = (item: InventoryItem) =>
+    onTheWay.filter(l => loadMatchesStock(l, item)).sort((a, b) => (a.eta ?? "9").localeCompare(b.eta ?? "9"));
+  const search = filterSearch.trim();
+  const arrivingForSearch = search
+    ? onTheWay.filter(l => matchesSearch(l, filterSearch))
+    : [];
 
   const isSyncing = isFetching;
   const source = data?.source;
@@ -283,6 +338,14 @@ export default function Inventory() {
             <Package className="w-8 h-8" style={{ color: GOLD }} />
           </div>
           <p className="text-[#666] font-medium">No products found with the selected filters.</p>
+          {arrivingForSearch.length > 0 && (
+            <button onClick={() => onShowArrivals(filterSearch)}
+              className="mt-1 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-white hover:opacity-90" style={{ background: GOLD }}>
+              <Ship className="h-4 w-4" />
+              {arrivingForSearch.length} matching load{arrivingForSearch.length === 1 ? " is" : "s are"} on the way
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
       )}
 
@@ -294,6 +357,7 @@ export default function Inventory() {
               ? item.branches
               : item.branches.filter(b => b.branch === filterBranch);
             const visibleLF = visibleBranches.reduce((s, b) => s + b.totalLF, 0);
+            const arriving = arrivingFor(item);
 
             return (
               <div key={idx} className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden shadow-sm">
@@ -340,6 +404,21 @@ export default function Inventory() {
                     </span>
                   </div>
                 </div>
+
+                {/* Loads on the way for this product (Arrivals) */}
+                {arriving.length > 0 && (
+                  <button onClick={() => onShowArrivals(`${arriving[0].specie} ${arriving[0].nominalSize}`)}
+                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E5E7EB] bg-[#eef5ff] px-4 py-2 text-left text-xs text-[#1f5fd0] hover:bg-[#e3eeff]">
+                    <span className="flex items-center gap-1 font-black uppercase tracking-wide"><Ship className="h-3.5 w-3.5" /> Arriving</span>
+                    {arriving.slice(0, 3).map(l => (
+                      <span key={l.loadKey} className={l.eta && !l.etaApprox && l.eta < today ? "text-amber-700" : ""}>
+                        <b>{etaLabel(l)}</b> · {l.destination}
+                        {l.estLf ? ` · ≈${l.estLf.toLocaleString("en-US")} LF` : l.containers ? ` · ${l.containers.toFixed(1)} cont.` : ""}
+                      </span>
+                    ))}
+                    {arriving.length > 3 && <span>+{arriving.length - 3} more</span>}
+                  </button>
+                )}
 
                 {/* Branch rows */}
                 <div className="divide-y divide-[#F9FAFB]">

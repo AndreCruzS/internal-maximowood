@@ -140,7 +140,7 @@ export const TOOLS: Tool[] = [
   { name: "Sample Requester", description: "Request product samples for customers", icon: PackageOpen, href: "https://samples.maximowood.com/samples", department: "commercial", company: "maximo", external: true },
   { name: "Dealer Hub", description: "Maximo Dealer Hub: the portal for our dealers", icon: Handshake, href: "https://dealerhub.maximowood.com/", department: "commercial", alsoIn: ["marketing"], company: "maximo", external: true },
   { name: "Pricing", description: "Maximo price list", icon: Tag, href: "/pricing", department: "commercial", company: "maximo" },
-  { name: "Inventory", description: "Live stock by branch", icon: Package, href: "/inventory", department: "commercial", company: "maximo", pinned: true },
+  { name: "Inventory", description: "Live stock by branch", icon: Package, href: "/inventory", department: "logistics", company: "maximo", pinned: true },
   { name: "Orders", description: "GMX logistics order platform", icon: ClipboardList, href: "https://orders.gmxgroup.com/", department: "logistics", company: "gmx", external: true, pinned: true },
   { name: "Data Center", description: "Ads & campaign dashboard", icon: BarChart3, href: "https://maximo-ads-dashboard.vercel.app/login", department: "marketing", company: "maximo", external: true, pinned: true },
   { name: "Expenses", description: "Receipts, reimbursements, cards and fund requests, connected to Ramp", icon: Receipt, href: "/expenses", department: "finance", company: "gmx" },

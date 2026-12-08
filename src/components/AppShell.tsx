@@ -16,8 +16,8 @@ import SearchBox from "@/components/SearchBox";
 
 const LOGO = "/brand/gmx-logo-color.png";
 
-// Maximo tool pages live under Commercial / Sales in the sidebar.
-const COMMERCIAL_PATHS = TOOLS.filter(t => t.department === "commercial" && !t.external).map(t => t.href);
+// An intranet tool page (Quote Builder, Inventory…) lights up its department in the sidebar.
+const TOOL_DEPARTMENT = new Map<string, string>(TOOLS.filter(t => !t.external).map(t => [t.href, t.department]));
 
 function NavItem({ href, icon, label, active, onNavigate }: {
   href: string;
@@ -95,7 +95,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const close = () => setMenuOpen(false);
   const deptActive = (id: string) =>
-    pathname === `/departments/${id}` || (id === "commercial" && COMMERCIAL_PATHS.includes(pathname));
+    pathname === `/departments/${id}` || TOOL_DEPARTMENT.get(pathname) === id;
   const nav = (href: string, Icon: typeof Home, label: string) => (
     <NavItem href={href} icon={<Icon className="h-4 w-4" />} label={label} active={pathname === href || (href !== "/" && pathname.startsWith(`${href}/`))} onNavigate={close} />
   );

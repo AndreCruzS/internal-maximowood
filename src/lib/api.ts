@@ -7,6 +7,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { QuoteInput, SavedQuote } from "@/lib/quotes";
+import type { ArrivalsResponse } from "@/lib/arrivals";
 
 // ── Types mirrored from the API responses ─────────────────────────────────────
 
@@ -108,6 +109,16 @@ export function useInventory(options?: { enabled?: boolean }) {
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     enabled: options?.enabled ?? true,
+  });
+}
+
+/** Loads on the way (Inventory → Arrivals), from logistics' weekly positions sheet. */
+export function useArrivals() {
+  return useQuery<ArrivalsResponse>({
+    queryKey: ["inventory-arrivals"],
+    queryFn: () => getJson<ArrivalsResponse>("/api/inventory/arrivals"),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 }
 
