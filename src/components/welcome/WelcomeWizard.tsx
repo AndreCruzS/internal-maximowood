@@ -9,7 +9,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { COMPANIES, DEPARTMENTS, LANGUAGES, OFFICES } from "@/lib/intranet";
 import { saveLocale, useI18n } from "@/components/I18nProvider";
 import { LOCALES, LOCALE_NAMES, fmt, type Locale } from "@/lib/i18n/locale";
-import { deptName, monthName } from "@/lib/i18n/text";
+import { deptName, monthName, officeText } from "@/lib/i18n/text";
 import { matchPeople } from "@/lib/personMatch";
 
 export type WelcomePerson = {
@@ -369,8 +369,8 @@ export default function WelcomeWizard({ email, metaName, people, positions, me, 
                   {OFFICES.map(o => (
                     <button key={o.id} type="button" onClick={() => set({ office: o.id })} aria-pressed={d.office === o.id}
                       className={`rounded-xl border px-4 py-3 text-left ${d.office === o.id ? "border-[#009f67] bg-[#f2fbf7]" : "border-gray-200 hover:bg-gray-50"}`}>
-                      <span className="block font-bold text-gray-900">{o.name}</span>
-                      <span className="block text-xs text-gray-500">{o.place}</span>
+                      <span className="block font-bold text-gray-900">{officeText(t, tag, o).name}</span>
+                      <span className="block text-xs text-gray-500">{officeText(t, tag, o).place}</span>
                     </button>
                   ))}
                 </div>

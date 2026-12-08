@@ -14,8 +14,10 @@ import FeedPost, { type Comment, type FeedPerson, type Reaction } from "@/compon
 import type { NewsItem } from "@/server/intranet";
 
 /** One post on its own page: the full post with comments open, and for its managers who has confirmed a must-read. */
-export default function NewsDetail({ post, people, confirmed, reactions, comments, commentsOn, reads }: {
+export default function NewsDetail({ post, versionIds, people, confirmed, reactions, comments, commentsOn, reads }: {
   post: NewsItem;
+  /** Every language version's id (just the post's own when it has one language). */
+  versionIds: string[];
   people: Record<string, FeedPerson>;
   confirmed: boolean;
   reactions: Reaction[];
@@ -31,8 +33,10 @@ export default function NewsDetail({ post, people, confirmed, reactions, comment
 
   const remove = async () => {
     const supabase = getSupabase();
-    if (!supabase || !window.confirm(t.news.deleteConfirm)) return;
-    const { error } = await supabase.from("news").delete().eq("id", post.id);
+    // A post in several languages is one post: deleting it deletes every version.
+    const many = versionIds.length > 1;
+    if (!supabase || !window.confirm(many ? t.news.deleteConfirmVersions.replace("{n}", String(versionIds.length)) : t.news.deleteConfirm)) return;
+    const { error } = await supabase.from("news").delete().in("id", many ? versionIds : [post.id]);
     if (error) return toast.error(error.message);
     toast.success(t.news.deleted);
     router.push("/news");
@@ -42,7 +46,7 @@ export default function NewsDetail({ post, people, confirmed, reactions, comment
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <Link href="/news" className="text-sm font-bold text-[#00704a] hover:underline">{t.news.backToNews}</Link>
-      <FeedPost post={post} people={people} confirmed={confirmed} reactions={reactions} comments={comments} commentsOn={commentsOn} detail />
+      <FeedPost post={post} versionIds={versionIds} people={people} confirmed={confirmed} reactions={reactions} comments={comments} commentsOn={commentsOn} detail />
 
       {priorityOf(post) === "critical" && canEdit && (
         <div className="rounded-2xl border border-gray-200 bg-white p-4 text-sm shadow-sm">

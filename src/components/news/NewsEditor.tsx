@@ -53,7 +53,7 @@ export default function NewsEditor({ post }: { post: NewsItem | null }) {
       featured: d.featured,
       priority: d.priority,
       language: d.language || null,
-    }, { id: post?.id, authorId: me.userId });
+    }, { id: post?.id, authorId: me.userId, translationKey: post?.translation_key });
     setBusy(false);
     if (res.error) return toast.error(res.error.message);
     toast.success(post ? t.news.updated : t.news.posted);
@@ -104,11 +104,13 @@ export default function NewsEditor({ post }: { post: NewsItem | null }) {
           </div>
           <div>
             <label className={label} htmlFor="n-lang">{t.news.language}</label>
-            <select id="n-lang" value={d.language} onChange={e => set({ language: e.target.value })} className={field}>
+            {/* A version of a multi-language post keeps its language (one version per language). */}
+            <select id="n-lang" value={d.language} onChange={e => set({ language: e.target.value })} disabled={!!post?.translation_key} className={`${field} disabled:bg-gray-50 disabled:text-gray-500`}>
               {LOCALES.map(l => <option key={l} value={l}>{LOCALE_NAMES[l]}</option>)}
             </select>
           </div>
         </div>
+        {post?.translation_key && <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">{t.news.versionsNote}</p>}
         <label className="flex items-center gap-2 text-sm font-bold text-gray-700">
           <input type="checkbox" checked={d.featured} onChange={e => set({ featured: e.target.checked })} className="h-4 w-4 accent-[#009f67]" /> {t.news.featuredLabel}
         </label>

@@ -90,7 +90,7 @@ export type NewsRow = {
 };
 
 /** Insert or update a post. Before migration 0023 there's no priority column: retry with just must_read. */
-export async function saveNews(supabase: SupabaseClient, row: NewsRow, opts: { id?: string; authorId?: string | null }) {
+export async function saveNews(supabase: SupabaseClient, row: NewsRow, opts: { id?: string; authorId?: string | null; translationKey?: string | null }) {
   const run = (r: Record<string, unknown>) =>
     opts.id
       ? supabase.from("news").update(r).eq("id", opts.id).select("id").single()
@@ -101,6 +101,13 @@ export async function saveNews(supabase: SupabaseClient, row: NewsRow, opts: { i
     const { priority: _drop, ...legacy } = full;
     void _drop;
     res = await run(legacy);
+  }
+  // A post in several languages is one post: its level, featured flag, company and department are the same in
+  // every version (the text and language are each version's own).
+  if (!res.error && opts.id && opts.translationKey) {
+    const shared = { priority: row.priority, must_read: full.must_read, featured: row.featured ?? false, company_id: row.company_id, department_id: row.department_id };
+    const rest = await supabase.from("news").update(shared).eq("translation_key", opts.translationKey).neq("id", opts.id);
+    if (rest.error) return { data: res.data, error: rest.error } as { data: { id: string } | null; error: { message: string } | null };
   }
   return res as { data: { id: string } | null; error: { message: string } | null };
 }

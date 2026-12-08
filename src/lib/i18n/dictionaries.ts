@@ -11,6 +11,7 @@ const en = {
     loading: "Loading…", seeAll: "See all", search: "Search", noMatches: "No matches.", optional: "optional",
     back: "Back", signOut: "Sign out", profile: "Profile", saved: "Saved", confirmDelete: "Delete this?",
     choose: "Choose…", all: "All", couldntLoad: "Couldn't load: {error}", none: "None",
+    unexpectedError: "Something went wrong on this page.", reloadPage: "Reload page",
   },
   nav: {
     assignedToMe: "Assigned to me",
@@ -256,6 +257,7 @@ const en = {
     saved: "Profile updated", pickBoth: "Pick both the day and the month of your birthday.",
     joinedThisYear: "Joined this year", years_one: "{n} year with us", years_other: "{n} years with us",
   },
+  offices: { remote: "Remote", remotePlace: "Remote location" },
   facts: { office: "Main office", livesIn: "Lives in", joinedThisYear: "Joined this year", years_one: "{n} year at GMX Group", years_other: "{n} years at GMX Group" },
   celebrations: {
     none: "No birthdays or anniversaries in {month} yet — add yours on your profile.", birthdayToday: "Birthday today! 🎉",
@@ -288,7 +290,8 @@ const en = {
     image: "Photo", link: "Link URL", company: "Company", department: "Department", everyone: "Everyone (GMX Group)",
     allDepartments: "All departments", featuredLabel: "Feature on the home page", mustReadLabel: "Must read — ask everyone to confirm",
     language: "Written in", publish: "Publish", saveChanges: "Save changes", posted: "Posted", updated: "Updated",
-    deleted: "Deleted", deleteConfirm: "Delete this announcement?", backToNews: "← All news", whoRead: "Who has read it",
+    deleted: "Deleted", deleteConfirm: "Delete this announcement?", deleteConfirmVersions: "Delete this announcement in all {n} languages?",
+    versionsNote: "This post is written in several languages. The language of each version can't change; level, featured, company and department apply to every version.", backToNews: "← All news", whoRead: "Who has read it",
     notFound: "This announcement no longer exists.", openLink: "Open link",
     feedSubtitle: "What's happening across GMX Group",
     priorities: { update: "Update", important: "Important", critical: "Must read" },
@@ -1243,6 +1246,7 @@ const es: Dict = {
     loading: "Cargando…", seeAll: "Ver todo", search: "Buscar", noMatches: "Sin resultados.", optional: "opcional",
     back: "Volver", signOut: "Cerrar sesión", profile: "Perfil", saved: "Guardado", confirmDelete: "¿Eliminar esto?",
     choose: "Elegir…", all: "Todos", couldntLoad: "No se pudo cargar: {error}", none: "Ninguno",
+    unexpectedError: "Algo salió mal en esta página.", reloadPage: "Recargar la página",
   },
   nav: {
     assignedToMe: "Asignado a mí",
@@ -1488,6 +1492,7 @@ const es: Dict = {
     saved: "Perfil actualizado", pickBoth: "Elige el día y el mes de tu cumpleaños.",
     joinedThisYear: "Ingresó este año", years_one: "{n} año con nosotros", years_other: "{n} años con nosotros",
   },
+  offices: { remote: "Remoto", remotePlace: "Trabajo remoto" },
   facts: { office: "Oficina principal", livesIn: "Vive en", joinedThisYear: "Ingresó este año", years_one: "{n} año en GMX Group", years_other: "{n} años en GMX Group" },
   celebrations: {
     none: "Aún no hay cumpleaños ni aniversarios en {month} — agrega el tuyo en tu perfil.", birthdayToday: "¡Cumpleaños hoy! 🎉",
@@ -1520,7 +1525,8 @@ const es: Dict = {
     image: "Foto", link: "URL del enlace", company: "Empresa", department: "Departamento", everyone: "Todos (GMX Group)",
     allDepartments: "Todos los departamentos", featuredLabel: "Destacar en la página de inicio", mustReadLabel: "Lectura obligatoria — pedir confirmación a todos",
     language: "Escrito en", publish: "Publicar", saveChanges: "Guardar cambios", posted: "Publicado", updated: "Actualizado",
-    deleted: "Eliminado", deleteConfirm: "¿Eliminar este anuncio?", backToNews: "← Todas las noticias", whoRead: "Quién lo leyó",
+    deleted: "Eliminado", deleteConfirm: "¿Eliminar este anuncio?", deleteConfirmVersions: "¿Eliminar este anuncio en los {n} idiomas?",
+    versionsNote: "Este anuncio está escrito en varios idiomas. El idioma de cada versión no se puede cambiar; nivel, destacado, empresa y departamento se aplican a todas las versiones.", backToNews: "← Todas las noticias", whoRead: "Quién lo leyó",
     notFound: "Este anuncio ya no existe.", openLink: "Abrir enlace",
     feedSubtitle: "Lo que está pasando en GMX Group",
     priorities: { update: "Novedad", important: "Importante", critical: "Lectura obligatoria" },
@@ -2473,6 +2479,7 @@ const pt: Dict = {
     loading: "Carregando…", seeAll: "Ver tudo", search: "Buscar", noMatches: "Nenhum resultado.", optional: "opcional",
     back: "Voltar", signOut: "Sair", profile: "Perfil", saved: "Salvo", confirmDelete: "Excluir isto?",
     choose: "Escolher…", all: "Todos", couldntLoad: "Não foi possível carregar: {error}", none: "Nenhum",
+    unexpectedError: "Algo deu errado nesta página.", reloadPage: "Recarregar a página",
   },
   nav: {
     assignedToMe: "Atribuído a mim",
@@ -2718,6 +2725,7 @@ const pt: Dict = {
     saved: "Perfil atualizado", pickBoth: "Escolha o dia e o mês do seu aniversário.",
     joinedThisYear: "Entrou este ano", years_one: "{n} ano com a gente", years_other: "{n} anos com a gente",
   },
+  offices: { remote: "Remoto", remotePlace: "Trabalho remoto" },
   facts: { office: "Escritório principal", livesIn: "Mora em", joinedThisYear: "Entrou este ano", years_one: "{n} ano na GMX Group", years_other: "{n} anos na GMX Group" },
   celebrations: {
     none: "Ainda não há aniversários em {month} — adicione o seu no seu perfil.", birthdayToday: "Aniversário hoje! 🎉",
@@ -2750,7 +2758,8 @@ const pt: Dict = {
     image: "Foto", link: "URL do link", company: "Empresa", department: "Departamento", everyone: "Todos (GMX Group)",
     allDepartments: "Todos os departamentos", featuredLabel: "Destacar na página inicial", mustReadLabel: "Leitura obrigatória — pedir confirmação a todos",
     language: "Escrito em", publish: "Publicar", saveChanges: "Salvar alterações", posted: "Publicado", updated: "Atualizado",
-    deleted: "Excluído", deleteConfirm: "Excluir este comunicado?", backToNews: "← Todas as notícias", whoRead: "Quem já leu",
+    deleted: "Excluído", deleteConfirm: "Excluir este comunicado?", deleteConfirmVersions: "Excluir este comunicado nos {n} idiomas?",
+    versionsNote: "Este comunicado está escrito em vários idiomas. O idioma de cada versão não pode ser alterado; nível, destaque, empresa e departamento valem para todas as versões.", backToNews: "← Todas as notícias", whoRead: "Quem já leu",
     notFound: "Este comunicado não existe mais.", openLink: "Abrir link",
     feedSubtitle: "O que está acontecendo no GMX Group",
     priorities: { update: "Novidade", important: "Importante", critical: "Leitura obrigatória" },

@@ -5,7 +5,7 @@ import { useMounted } from "@/components/CalendarView";
 import { companyName, officeById, yearsSince, type CompanyId } from "@/lib/intranet";
 import { useI18n } from "@/components/I18nProvider";
 import { plural } from "@/lib/i18n/dictionaries";
-import { monthName } from "@/lib/i18n/text";
+import { monthName, officeText } from "@/lib/i18n/text";
 
 export type PersonalFields = {
   languages?: string[] | null;
@@ -40,7 +40,7 @@ export default function PersonFacts({ p, compact }: { p: PersonalFields; compact
     <div className="space-y-1">
       {office && (
         <p className={row}>
-          <MapPin className={icon} /> <span className="text-gray-400">{t.facts.office}:</span> {office.name}
+          <MapPin className={icon} /> <span className="text-gray-400">{t.facts.office}:</span> {officeText(t, tag, office).name}
           {office.timeZone && (
             <span className="flex items-center gap-1 text-gray-400">
               · <Clock className="h-3 w-3" /> <LocalTime timeZone={office.timeZone} />

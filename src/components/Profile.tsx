@@ -36,8 +36,8 @@ export type ProfileAccount = {
   isAdmin: boolean;
 };
 
-const fmtDate = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
+const fmtDate = (iso: string | null, tag: string) =>
+  iso ? new Date(iso).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric" }) : "—";
 
 
 
@@ -49,7 +49,7 @@ function initials(name: string, email: string) {
 
 // ── Account ──────────────────────────────────────────────────────────────────
 function AccountCard({ account }: { account: ProfileAccount }) {
-  const { t } = useI18n();
+  const { t, tag } = useI18n();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(account.name);
@@ -142,9 +142,9 @@ function AccountCard({ account }: { account: ProfileAccount }) {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs max-w-sm">
             <span className="text-gray-400">{t.profile.memberSince}</span>
-            <span className="text-gray-700 font-semibold">{fmtDate(account.createdAt)}</span>
+            <span className="text-gray-700 font-semibold">{fmtDate(account.createdAt, tag)}</span>
             <span className="text-gray-400">{t.profile.lastSignIn}</span>
-            <span className="text-gray-700 font-semibold">{fmtDate(account.lastSignInAt)}</span>
+            <span className="text-gray-700 font-semibold">{fmtDate(account.lastSignInAt, tag)}</span>
           </div>
         </div>
       </div>

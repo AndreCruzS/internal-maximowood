@@ -35,7 +35,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
     supabase.from("brand_pages").select("tagline, about").eq("company_id", id).maybeSingle(),
     supabase.from("links").select(LINK_COLUMNS).eq("company_id", id).order("title"),
     selectPlaybooks(cols => supabase.from("playbooks").select(cols).eq("company_id", id).eq("status", "published").order("title")),
-    supabase.from("news").select(NEWS_COLUMNS).eq("company_id", id).order("published_at", { ascending: false }).limit(4),
+    supabase.from("news").select(NEWS_COLUMNS).eq("company_id", id).order("published_at", { ascending: false }).limit(12), // up to 3 languages of each: BrandView keeps the reader's
     supabase
       .from("people")
       .select("id, full_name, photo_url, positions(title, department_id, sort)")

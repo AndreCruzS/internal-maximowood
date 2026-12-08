@@ -38,6 +38,11 @@ function FaqForm({ faq, department, onDone }: { faq: Partial<Faq> | null; depart
     const row = { question: d.question.trim(), answer: d.answer.trim(), language: d.language || null, department_id: d.department_id || (me.contentAdmin ? null : me.homeDepartment) };
     const { error } = faq?.id ? await supabase.from("faqs").update(row).eq("id", faq.id) : await supabase.from("faqs").insert(row);
     if (error) return toast.error(error.message);
+    // A question in several languages is one question: its other versions move to the same department.
+    if (faq?.id && faq.translation_key) {
+      const rest = await supabase.from("faqs").update({ department_id: row.department_id }).eq("translation_key", faq.translation_key).neq("id", faq.id);
+      if (rest.error) return toast.error(rest.error.message);
+    }
     toast.success(t.common.saved);
     onDone();
     router.refresh();
@@ -53,7 +58,8 @@ function FaqForm({ faq, department, onDone }: { faq: Partial<Faq> | null; depart
             {depts.map(x => <option key={x.id} value={x.id}>{deptName(t, x.id)}</option>)}
           </select>
         )}
-        <select value={d.language} onChange={e => setD(x => ({ ...x, language: e.target.value }))} className={`${field} w-auto`} aria-label={t.faq.language}>
+        {/* A version of a translated question keeps its language (one version per language). */}
+        <select value={d.language} onChange={e => setD(x => ({ ...x, language: e.target.value }))} disabled={!!faq?.translation_key} className={`${field} w-auto disabled:bg-gray-50 disabled:text-gray-500`} aria-label={t.faq.language}>
           {LOCALES.map(l => <option key={l} value={l}>{LOCALE_NAMES[l]}</option>)}
         </select>
         <span className="flex-1" />
@@ -87,7 +93,10 @@ export default function FaqList({ faqs, department, searchable }: { faqs: Faq[];
   const remove = async (f: Faq) => {
     const supabase = getSupabase();
     if (!supabase || !window.confirm(t.common.confirmDelete)) return;
-    const { error } = await supabase.from("faqs").delete().eq("id", f.id);
+    // Deleting a translated question deletes every language version (otherwise another version shows up instead).
+    const { error } = f.translation_key
+      ? await supabase.from("faqs").delete().eq("translation_key", f.translation_key)
+      : await supabase.from("faqs").delete().eq("id", f.id);
     if (error) toast.error(error.message);
     else router.refresh();
   };

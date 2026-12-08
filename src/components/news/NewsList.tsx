@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Building2, HelpCircle, Layers, Newspaper, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
-import { inLanguage } from "@/lib/i18n/translations";
+import { inLanguage, ontoShownVersion, versionIds } from "@/lib/i18n/translations";
 import { useMe } from "@/components/MeProvider";
 import { DEPARTMENTS } from "@/lib/intranet";
 import { deptName } from "@/lib/i18n/text";
@@ -67,8 +67,10 @@ export default function NewsList({ news: allNews, confirmedIds, people, reaction
     for (const r of rows) (m[r.news_id] ??= []).push(r);
     return m;
   };
-  const rx = useMemo(() => byPost(reactions), [reactions]);
-  const cm = useMemo(() => byPost(comments), [comments]);
+  // A post in several languages has one conversation: every version's reactions and comments, on the one shown.
+  const rx = useMemo(() => byPost(ontoShownVersion(reactions, news, allNews, r => `${r.user_id} ${r.emoji}`)), [reactions, news, allNews]);
+  const cm = useMemo(() => byPost(ontoShownVersion(comments, news, allNews)), [comments, news, allNews]);
+  const versions = useMemo(() => versionIds(allNews), [allNews]);
   const toConfirm = teamPosts.filter(n => priorityOf(n) === "critical" && !confirmed.has(n.id)).length;
   const countFor = (id: string | null) => news.filter(n => (id === null ? true : id === COMPANY_WIDE ? !n.department_id : n.department_id === id)).length;
   const pickTeam = (id: string | null) => { setTeam(id); setShown(PAGE); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -182,7 +184,7 @@ export default function NewsList({ news: allNews, confirmedIds, people, reaction
           ) : (
             <>
               {list.slice(0, shown).map(n => (
-                <FeedPost key={n.id} post={n} people={people} confirmed={confirmed.has(n.id)} reactions={rx[n.id] ?? []} comments={cm[n.id] ?? []}
+                <FeedPost key={n.id} post={n} versionIds={versions.get(n.id)} people={people} confirmed={confirmed.has(n.id)} reactions={rx[n.id] ?? []} comments={cm[n.id] ?? []}
                   commentsOn={commentsOn} onTeam={pickTeam} />
               ))}
               {list.length > shown && (

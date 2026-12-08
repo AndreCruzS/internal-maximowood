@@ -4,6 +4,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { AppWindow, ArrowUpRight, AtSign, Clock, Copy, Download, Globe, Link2, MapPin, Megaphone, Newspaper, Palette, Phone, Presentation, Rocket, Users } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
+import { inLanguage } from "@/lib/i18n/translations";
 import { fmt } from "@/lib/i18n/locale";
 import { deptName } from "@/lib/i18n/text";
 import { DEPARTMENTS, type CompanyId } from "@/lib/intranet";
@@ -94,7 +95,7 @@ function Card({ title, icon, empty, children }: { title: string; icon: React.Rea
  * themselves from what departments tag with this brand; only the tagline and
  * channels & contact are kept by hand.
  */
-export default function BrandView({ brand, page, links, docs, tools, playbooks, news, people, error }: {
+export default function BrandView({ brand, page, links, docs, tools, playbooks, news: allNews, people, error }: {
   brand: { id: CompanyId; name: string; color: string; ink: string; onColor: string };
   page: { tagline: string; about: string } | null;
   links: BrandLink[];
@@ -105,7 +106,9 @@ export default function BrandView({ brand, page, links, docs, tools, playbooks, 
   people: BrandPerson[];
   error: string | null;
 }) {
-  const { t, tag } = useI18n();
+  const { t, tag, locale } = useI18n();
+  // One version of a post written in several languages (the reader's), latest 4.
+  const news = inLanguage(allNews, locale).slice(0, 4);
   const color = brand.color;
   const ink = brand.ink;
   const official = BRAND_KITS[brand.id];

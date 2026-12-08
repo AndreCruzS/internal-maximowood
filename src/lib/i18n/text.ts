@@ -1,5 +1,5 @@
 import type { Dict } from "./dictionaries";
-import type { Tool } from "@/lib/intranet";
+import type { OFFICES, Tool } from "@/lib/intranet";
 
 /** Department name in the viewer's language; null = Leadership. */
 export function deptName(t: Dict, id: string | null | undefined): string {
@@ -19,3 +19,11 @@ export const toolText = (t: Dict, tool: Tool) => t.tools[tool.href] ?? { name: t
 /** Month names for a BCP 47 tag ("pt-BR" → "janeiro"…). */
 export const monthName = (tag: string, month1to12: number, style: "long" | "short" = "long") =>
   new Date(2000, month1to12 - 1, 1).toLocaleDateString(tag, { month: style });
+
+/** An office's name and place in the viewer's language ("Remoto"; "Curitiba, PR · Brasil"). */
+export function officeText(t: Dict, tag: string, office: (typeof OFFICES)[number]): { name: string; place: string } {
+  if (office.id === "remote") return { name: t.offices.remote, place: t.offices.remotePlace };
+  let country = "";
+  try { country = office.country ? new Intl.DisplayNames([tag], { type: "region" }).of(office.country) ?? "" : ""; } catch { /* old browser */ }
+  return { name: office.name, place: office.city && country ? `${office.city} · ${country}` : office.place };
+}

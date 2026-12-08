@@ -87,12 +87,13 @@ export const isCompanyEmail = (email: string) =>
 export type OfficeId = "curitiba" | "aventura" | "lumberplus-miami" | "lumberplus-houston" | "remote";
 
 /** Offices (same ids as the people.office check in 0006). `timeZone` shows each person's local time. */
-export const OFFICES: { id: OfficeId; name: string; place: string; timeZone: string | null }[] = [
-  { id: "curitiba", name: "Curitiba", place: "Curitiba, PR · Brazil", timeZone: "America/Sao_Paulo" },
-  { id: "aventura", name: "Aventura", place: "Aventura, FL · United States", timeZone: "America/New_York" },
-  { id: "lumberplus-miami", name: "Lumber Plus Miami", place: "Miami, FL · United States", timeZone: "America/New_York" },
-  { id: "lumberplus-houston", name: "Lumber Plus Houston", place: "Houston, TX · United States", timeZone: "America/Chicago" },
-  { id: "remote", name: "Remote", place: "Remote location", timeZone: null },
+/** Shown through officeText() so "Remote" and the country follow the reader's language. */
+export const OFFICES: { id: OfficeId; name: string; place: string; city: string | null; country: string | null; timeZone: string | null }[] = [
+  { id: "curitiba", name: "Curitiba", place: "Curitiba, PR · Brazil", city: "Curitiba, PR", country: "BR", timeZone: "America/Sao_Paulo" },
+  { id: "aventura", name: "Aventura", place: "Aventura, FL · United States", city: "Aventura, FL", country: "US", timeZone: "America/New_York" },
+  { id: "lumberplus-miami", name: "Lumber Plus Miami", place: "Miami, FL · United States", city: "Miami, FL", country: "US", timeZone: "America/New_York" },
+  { id: "lumberplus-houston", name: "Lumber Plus Houston", place: "Houston, TX · United States", city: "Houston, TX", country: "US", timeZone: "America/Chicago" },
+  { id: "remote", name: "Remote", place: "Remote location", city: null, country: null, timeZone: null },
 ];
 export const officeById = (id: string | null | undefined) => OFFICES.find(o => o.id === id);
 

@@ -9,7 +9,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { LANGUAGES, OFFICES, officeById, yearsSince } from "@/lib/intranet";
 import { useI18n } from "@/components/I18nProvider";
 import { plural } from "@/lib/i18n/dictionaries";
-import { monthName } from "@/lib/i18n/text";
+import { monthName, officeText } from "@/lib/i18n/text";
 
 export type MyPerson = {
   id: string;
@@ -106,7 +106,7 @@ export default function AboutMeCard({ person }: { person: MyPerson | null }) {
         <div className="flex flex-wrap gap-2 text-xs font-bold">
           {office && (
             <span className="flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-gray-700">
-              <MapPin className="h-3.5 w-3.5" /> {office.name}
+              <MapPin className="h-3.5 w-3.5" /> {officeText(t, tag, office).name}
             </span>
           )}
           {draft.birth_month && draft.birth_day && (
@@ -128,7 +128,7 @@ export default function AboutMeCard({ person }: { person: MyPerson | null }) {
           <select id="office" value={draft.office} onChange={e => setDraft(d => ({ ...d, office: e.target.value }))} className={field}>
             <option value="">{t.common.choose}</option>
             {OFFICES.map(o => (
-              <option key={o.id} value={o.id}>{o.name}</option>
+              <option key={o.id} value={o.id}>{officeText(t, tag, o).name}</option>
             ))}
           </select>
         </div>

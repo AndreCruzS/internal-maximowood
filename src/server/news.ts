@@ -1,20 +1,31 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectCompat } from "@/server/compat";
+import { inLanguage, ontoShownVersion, readAcrossLanguages } from "@/lib/i18n/translations";
 import { NEWS_COLUMNS, NEWS_FEED_COLUMNS, type NewsItem } from "@/server/intranet";
 import type { Comment, FeedPerson, Reaction } from "@/components/news/FeedPost";
 
-/** Posts (all, or one) plus what the feed shows around them: who wrote them, reactions, comments, and what you've confirmed. */
-export async function loadFeed(supabase: SupabaseClient, userId: string, onlyId?: string) {
-  const news = await selectCompat(
-    cols => {
-      const q = supabase.from("news").select(cols);
-      return onlyId ? q.eq("id", onlyId) : q.order("published_at", { ascending: false }).limit(200);
-    },
-    NEWS_FEED_COLUMNS,
-    NEWS_COLUMNS,
-  );
-  const posts = (news.data as unknown as NewsItem[] | null) ?? [];
-  const ids = posts.map(n => n.id);
+/**
+ * Posts (all, or one) plus what the feed shows around them: who wrote them, reactions, comments, and what you've
+ * confirmed. A post written in several languages is one post: for one post's page (`onlyId`) you get the version in
+ * `locale` (whichever version the link pointed to), and reactions, comments and reads from every version.
+ */
+export async function loadFeed(supabase: SupabaseClient, userId: string, onlyId?: string, locale = "en") {
+  const select = (q: (cols: string) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>) =>
+    selectCompat(q, NEWS_FEED_COLUMNS, NEWS_COLUMNS);
+  const news = await select(cols => {
+    const q = supabase.from("news").select(cols);
+    return onlyId ? q.eq("id", onlyId) : q.order("published_at", { ascending: false }).limit(200);
+  });
+  let posts = (news.data as unknown as NewsItem[] | null) ?? [];
+  // One post's page: all its language versions, showing the reader's.
+  let versions = posts;
+  const key = onlyId ? posts[0]?.translation_key : null;
+  if (key) {
+    const all = await select(cols => supabase.from("news").select(cols).eq("translation_key", key));
+    versions = (all.data as unknown as NewsItem[] | null) ?? posts;
+    posts = inLanguage(versions, locale).slice(0, 1);
+  }
+  const ids = versions.map(n => n.id);
   const none = { data: [], error: null };
   const [reads, people, positions, reactions, comments] = await Promise.all([
     supabase.from("news_reads").select("news_id").eq("user_id", userId),
@@ -31,13 +42,22 @@ export async function loadFeed(supabase: SupabaseClient, userId: string, onlyId?
   for (const p of (people.data as { id: string; user_id: string; full_name: string; photo_url: string | null }[] | null) ?? []) {
     map[p.user_id] = { name: p.full_name, photo_url: p.photo_url, person_id: p.id, department_id: deptOf[p.id] ?? null };
   }
+  let rx = (reactions.data as Reaction[] | null) ?? [];
+  let cm = (comments.data as Comment[] | null) ?? [];
+  // The feed moves them onto the version each reader sees (NewsList); one post's page does it here.
+  if (key) {
+    rx = ontoShownVersion(rx, posts, versions, r => `${r.user_id} ${r.emoji}`);
+    cm = ontoShownVersion(cm, posts, versions);
+  }
   return {
     news: posts,
+    /** For one post's page: the ids of all its language versions. */
+    versionIds: ids,
     error: news.error?.message ?? null,
-    confirmedIds: ((reads.data as { news_id: string }[] | null) ?? []).map(r => r.news_id),
+    confirmedIds: [...readAcrossLanguages(versions, ((reads.data as { news_id: string }[] | null) ?? []).map(r => r.news_id))],
     people: map,
-    reactions: (reactions.data as Reaction[] | null) ?? [],
-    comments: (comments.data as Comment[] | null) ?? [],
+    reactions: rx,
+    comments: cm,
     commentsOn: !comments.error,
   };
 }

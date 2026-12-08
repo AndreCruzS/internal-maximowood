@@ -26,8 +26,10 @@ export type Comment = { id: string; news_id: string; user_id: string; body: stri
 const LONG = 320;
 
 /** One post in the feed: author, level, text, photo, reactions, comments and — for must-reads — "I've read this". */
-export default function FeedPost({ post, people, confirmed: confirmedAtStart, reactions: rx0, comments: c0, commentsOn, detail, onTeam }: {
+export default function FeedPost({ post, versionIds, people, confirmed: confirmedAtStart, reactions: rx0, comments: c0, commentsOn, detail, onTeam }: {
   post: NewsItem;
+  /** The ids of all the post's language versions: their reactions show here, so removing one looks in all of them. */
+  versionIds?: string[];
   people: Record<string, FeedPerson>;
   confirmed: boolean;
   reactions: Reaction[];
@@ -61,7 +63,7 @@ export default function FeedPost({ post, people, confirmed: confirmedAtStart, re
     const before = rx;
     setRx(mine ? rx.filter(r => !(r.user_id === me.userId && r.emoji === emoji)) : [...rx, { news_id: post.id, user_id: me.userId, emoji }]);
     const { error } = mine
-      ? await supabase.from("news_reactions").delete().match({ news_id: post.id, user_id: me.userId, emoji })
+      ? await supabase.from("news_reactions").delete().in("news_id", versionIds ?? [post.id]).match({ user_id: me.userId, emoji })
       : await supabase.from("news_reactions").insert({ news_id: post.id, emoji });
     if (error) { setRx(before); toast.error(error.message); }
   };

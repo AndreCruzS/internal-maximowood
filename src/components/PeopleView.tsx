@@ -6,7 +6,7 @@ import { COMPANIES, DEPARTMENTS, officeById } from "@/lib/intranet";
 import { useI18n } from "@/components/I18nProvider";
 import { plural } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/locale";
-import { deptName as deptNameT } from "@/lib/i18n/text";
+import { deptName as deptNameT, officeText } from "@/lib/i18n/text";
 import MyEntry from "@/components/MyEntry";
 import OrgChart from "@/components/OrgChart";
 import PersonPanel from "@/components/people/PersonPanel";
@@ -92,7 +92,7 @@ export default function PeopleView({ people, positions, me, isAdmin, error, init
   /** ?dept=<id>: start with the org chart filtered to a department. */
   initialDept?: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, tag } = useI18n();
   const deptName = (id: string | null) => deptNameT(t, id);
   const [tab, setTab] = useState<"directory" | "chart" | "lines">("chart");
   const [openPos, setOpenPos] = useState<Position | null>(() =>
@@ -192,7 +192,7 @@ export default function PeopleView({ people, positions, me, isAdmin, error, init
                     {person.nickname ? <span className="font-normal text-gray-500"> “{person.nickname}”</span> : null}
                   </span>
                   <span className="block truncate text-xs text-gray-500">{main ? `${main.title} · ${deptName(main.department_id)}` : ""}</span>
-                  <span className="block truncate text-xs text-gray-400">{office?.name ?? (person.user_id ? "" : t.people.notSignedIn)}</span>
+                  <span className="block truncate text-xs text-gray-400">{office ? officeText(t, tag, office).name : (person.user_id ? "" : t.people.notSignedIn)}</span>
                 </span>
               </button>
             );

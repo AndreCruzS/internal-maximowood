@@ -2,6 +2,7 @@ import { isApproved } from "@/lib/timeOff";
 import { WISH_COLUMNS, type Wish } from "@/lib/wishes";
 import { loadPolls } from "@/server/polls";
 import { selectCompat } from "@/server/compat";
+import { countUnread } from "@/lib/i18n/translations";
 import { HOLIDAY_COLUMNS, calendarFor, type OfficeHoliday } from "@/lib/holidays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -49,8 +50,10 @@ export async function loadHome(supabase: SupabaseClient, userId: string) {
   // Kudos are public for the week they're given (the client trims to the viewer's week).
   const kudosSince = new Date(today.getTime() - 8 * 86_400_000).toISOString();
   const [news, mustRead, reads, people, absences, kudos, items, progress, celebrations, mine, isIt, itQueue, polls, canPoll, handovers, receiptAsks, todos, holidays, wishes] = await Promise.all([
-    supabase.from("news").select(NEWS_COLUMNS).order("published_at", { ascending: false }).limit(18), // up to 3 languages of each
-    supabase.from("news").select("id").eq("must_read", true).limit(200),
+    // Up to 3 language versions of each post: enough for the featured post and the 4 latest in the reader's language.
+    supabase.from("news").select(NEWS_COLUMNS).order("published_at", { ascending: false }).limit(60),
+    // Before 0054 there's no translation_key: every post counts on its own.
+    selectCompat(cols => supabase.from("news").select(cols).eq("must_read", true).limit(200), "id, translation_key", "id"),
     supabase.from("news_reads").select("news_id").eq("user_id", userId),
     supabase.from("people").select("id, full_name, user_id, photo_url").eq("active", true).order("full_name"),
     // Pending / declined time off (0024) is visible to managers and HR but isn't "out": filtered below.
@@ -91,7 +94,7 @@ export async function loadHome(supabase: SupabaseClient, userId: string) {
   const readIds = new Set(((reads.data as { news_id: string }[] | null) ?? []).map(r => r.news_id));
   return {
     news: (news.data as NewsItem[] | null) ?? [],
-    unreadMustRead: ((mustRead.data as { id: string }[] | null) ?? []).filter(n => !readIds.has(n.id)).length,
+    unreadMustRead: countUnread((mustRead.data as unknown as { id: string; translation_key?: string | null }[] | null) ?? [], readIds),
     people: (people.data as PersonLite[] | null) ?? [],
     absences: ((absences.data as (Absence & { status?: string })[] | null) ?? []).filter(isApproved),
     kudos: (kudos.data as Kudo[] | null) ?? [],

@@ -16,3 +16,51 @@ export function inLanguage<T extends { language?: string | null; translation_key
   }
   return items.filter(x => !x.translation_key || best.get(x.translation_key) === x);
 }
+
+/** A post written in several languages is one post: confirming any version confirms them all. */
+export function readAcrossLanguages(items: { id: string; translation_key?: string | null }[], readIds: Iterable<string>): Set<string> {
+  const read = new Set(readIds);
+  const readKeys = new Set(items.filter(x => x.translation_key && read.has(x.id)).map(x => x.translation_key));
+  for (const x of items) if (x.translation_key && readKeys.has(x.translation_key)) read.add(x.id);
+  return read;
+}
+
+/** How many posts (not language versions) are still unread. */
+export function countUnread(items: { id: string; translation_key?: string | null }[], readIds: Iterable<string>): number {
+  const read = readAcrossLanguages(items, readIds);
+  return new Set(items.filter(x => !read.has(x.id)).map(x => x.translation_key || x.id)).size;
+}
+
+type Versioned = { id: string; translation_key?: string | null };
+
+/** Every version's id for each post id (a post without a key is its own group). */
+export function versionIds(items: Versioned[]): Map<string, string[]> {
+  const byKey = new Map<string, string[]>();
+  for (const x of items) if (x.translation_key) (byKey.get(x.translation_key) ?? byKey.set(x.translation_key, []).get(x.translation_key)!).push(x.id);
+  return new Map(items.map(x => [x.id, x.translation_key ? byKey.get(x.translation_key)! : [x.id]]));
+}
+
+/**
+ * Reactions, comments or reads left on any language version, moved onto the version the reader sees, so a post
+ * in three languages has one conversation. `dedupe` keeps one row per key per post (e.g. a person's 👍 given on
+ * two versions counts once).
+ */
+export function ontoShownVersion<T extends { news_id: string }>(
+  rows: T[], shown: Versioned[], all: Versioned[], dedupe?: (r: T) => string,
+): T[] {
+  const shownByKey = new Map(shown.filter(x => x.translation_key).map(x => [x.translation_key!, x.id]));
+  const keyOf = new Map(all.map(x => [x.id, x.translation_key ?? null]));
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const r of rows) {
+    const key = keyOf.get(r.news_id);
+    const news_id = (key && shownByKey.get(key)) || r.news_id;
+    if (dedupe) {
+      const k = `${news_id}\u0000${dedupe(r)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+    }
+    out.push(news_id === r.news_id ? r : { ...r, news_id });
+  }
+  return out;
+}
