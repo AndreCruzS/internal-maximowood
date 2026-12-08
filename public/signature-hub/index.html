@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1nCNp5e78Su6I+2Dw3P3CvhVztjkTJD/XOoV9K/jEos=' 'sha256-vxmP6jREE59jM/gAJyLUsBKK0OK8cH3tK0aJkkJ8OxU=' 'sha256-obfHs8xhZMZqjK/mGyoCnJ8yvdxN/aWp5x635v33rBE=' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; font-src data:; img-src 'self' data: blob: https://*.github.io https://*.supabase.co; connect-src 'self' https://api.github.com https://*.github.io https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://gmail.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1nCNp5e78Su6I+2Dw3P3CvhVztjkTJD/XOoV9K/jEos=' 'sha256-vxmP6jREE59jM/gAJyLUsBKK0OK8cH3tK0aJkkJ8OxU=' 'sha256-4eO61rMrUUSNNssazQFy6EU/Q4Q1GFVccgQMJXy06dg=' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; font-src data:; img-src 'self' data: blob: https://*.github.io https://*.supabase.co; connect-src 'self' https://api.github.com https://*.github.io https://*.supabase.co https://script.google.com https://script.googleusercontent.com https://gmail.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MAXIMO WOOD — Email Signature Hub</title>
@@ -2184,12 +2184,13 @@ function loadGIS(){
   });
   return gisLoading;
 }
-// One Google sign-in window → {access_token, expires_in}. `hint` pre-selects the account already in use.
+// One Google sign-in window → {access_token, expires_in}. `hint` pre-selects the account already in use;
+// with no hint Google always shows the account chooser (select_account).
 function getGoogleToken(scope, hint){
   if(clientIsProvisional()) return Promise.reject(Object.assign(new Error("provisional"),{code:"provisional"}));
   return loadGIS().then(()=>new Promise((res,rej)=>{
     const tc=google.accounts.oauth2.initTokenClient({
-      client_id:gclientEl.value.trim(), scope, login_hint:hint||undefined,
+      client_id:gclientEl.value.trim(), scope, login_hint:hint||undefined, prompt:hint?undefined:"select_account",
       callback:r=>{
         if(r.error) return rej(Object.assign(new Error(r.error),{code:r.error}));
         if(!google.accounts.oauth2.hasGrantedAllScopes(r,scope)) return rej(Object.assign(new Error("scope"),{code:"access_denied"}));
@@ -2200,7 +2201,9 @@ function getGoogleToken(scope, hint){
     tc.requestAccessToken();
   }));
 }
-function getGmailToken(){ return getGoogleToken(GMAIL_SCOPE, account.email).then(r=>r.access_token); }
+// No hint: the Gmail mailbox may differ from the intranet login (e.g. @maximowood.com or @lumberplus.com
+// for someone signed in as @gmxgroup.com), so the person picks the account.
+function getGmailToken(){ return getGoogleToken(GMAIL_SCOPE).then(r=>r.access_token); }
 async function gmailApi(token, path, method, body){
   const r=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/settings/"+path,{
     method:method||"GET", headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
