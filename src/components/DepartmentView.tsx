@@ -89,7 +89,7 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
   const forBrand = (company: string | null) => brand === "all" || !company || company === brand;
 
   // GMX Group tools are group-wide, so they show under every brand.
-  const tools = toolsFor(id).filter(x => forBrand(x.company === "gmx" ? null : x.company));
+  const tools = toolsFor(id).filter(x => forBrand(x.allBrands || x.company === "gmx" ? null : x.company));
   // Tools the team added (links of kind "web_app"): their editors can change or remove them.
   const teamTools = links.filter(l => l.kind === "web_app" && forBrand(l.company_id));
   const docs = links.filter(l => l.kind !== "web_app" && forBrand(l.company_id));
@@ -99,7 +99,7 @@ export default function DepartmentView({ id, links, owners, faqs, playbooks, peo
   const brands = COMPANIES.filter(
     c =>
       c.id === brand ||
-      toolsFor(id).some(x => x.company === c.id) ||
+      toolsFor(id).some(x => !x.allBrands && x.company === c.id) ||
       links.some(l => l.company_id === c.id) ||
       playbooks.some(p => p.company_id === c.id),
   );
