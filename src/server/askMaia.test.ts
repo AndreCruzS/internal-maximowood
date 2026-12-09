@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AskMaiaEvent } from "@/lib/askMaia";
+import { askMaia } from "./askMaia";
+
+// ── fakes: no API calls, no database ───────────────────────────────────────────────────────────────
+type Res = { stop_reason: string; content: unknown[] };
+function fakeClaude(script: Res[], direct = false) {
+  const calls: Record<string, unknown>[] = [];
+  let i = 0;
+  const client = { beta: { messages: { create: async (p: Record<string, unknown>) => { calls.push(structuredClone(p)); return script[Math.min(i++, script.length - 1)]; } } } };
+  return { calls, claude: async () => ({ client: client as never, model: "test-model", direct }) };
+}
+const final = (o: unknown): Res => ({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(o) }] });
+const tool = (name: string, input: unknown, id = `tu_${name}`): Res => ({ stop_reason: "tool_use", content: [{ type: "tool_use", id, name, input }] });
+
+const ROWS = [
+  { kind: "playbook", id: "p1", title: "Time off policy", snippet: "Request time off in Rippling…", language: "en", url: null },
+  { kind: "link", id: "l1", title: "HR handbook", snippet: "", language: null, url: "https://drive.google.com/handbook" },
+];
+function fakeSupabase({ rows = ROWS, rpcError = null as null | { message: string } } = {}) {
+  const rpcCalls: unknown[] = [];
+  const supabase = {
+    rpc: async (fn: string, args: unknown) => { rpcCalls.push({ fn, args }); return { data: rpcError ? null : rows, error: rpcError }; },
+    from: () => {
+      const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { title: "Time off policy", body: "Full text: 20 days." }, error: null }) };
+      return q;
+    },
+  };
+  return { rpcCalls, supabase: supabase as unknown as SupabaseClient };
+}
+async function collect(gen: AsyncGenerator<AskMaiaEvent>) {
+  const out: AskMaiaEvent[] = [];
+  for await (const e of gen) out.push(e);
+  return out;
+}
+const base = { question: "How do I request time off?", history: [], locale: "pt" as const, hrTeam: "br" as const };
+
+describe("askMaia", () => {
+  it("searches, reads, answers with sources built on the server", async () => {
+    const { claude, calls } = fakeClaude([
+      tool("search_intranet", { query: "férias time off" }),
+      tool("read_item", { ref: "S1" }),
+      final({ answered: true, answer: "Peça pelo Rippling.", sources: ["S1", "S2", "S99"] }),
+    ]);
+    const { supabase, rpcCalls } = fakeSupabase();
+    const events = await collect(askMaia({ ...base, supabase, claude }));
+    expect(events[0]).toEqual({ type: "searching", query: "férias time off" });
+    expect(events.at(-1)).toEqual({
+      type: "answer", text: "Peça pelo Rippling.", answered: true,
+      sources: [
+        { kind: "playbook", title: "Time off policy", href: "/playbooks/p1" },
+        { kind: "link", title: "HR handbook", href: "https://drive.google.com/handbook" },
+      ], // S99 was never retrieved: dropped
+    });
+    expect(rpcCalls).toEqual([{ fn: "ask_maia_search", args: { q: "férias time off", max_results: 8 } }]);
+    // the context names the answer language and HR team; it's not in the cached system prompt
+    const firstUser = (calls[0].messages as { content: string }[])[0].content;
+    expect(firstUser).toMatch(/Answer language: Brazilian Portuguese/);
+    expect(firstUser).toMatch(/HR team for this person: HR Brasil/);
+    expect(calls[0]).not.toHaveProperty("fallbacks"); // gateway: no API-only params
+  });
+
+  it("an answer without real sources counts as not answered", async () => {
+    const { claude } = fakeClaude([final({ answered: true, answer: "Probably 30 days.", sources: [] })]);
+    const events = await collect(askMaia({ ...base, ...fakeSupabase(), claude }));
+    expect(events.at(-1)).toMatchObject({ type: "answer", answered: false, sources: [] });
+  });
+
+  it("tool errors go back to Claude, not to the person", async () => {
+    const { claude, calls } = fakeClaude([
+      tool("search_intranet", { query: "x" }),
+      final({ answered: false, answer: "Não encontrei. Fale com o HR Brasil.", sources: [] }),
+    ]);
+    const events = await collect(askMaia({ ...base, ...fakeSupabase({ rpcError: { message: "boom" } }), claude }));
+    const toolResult = (calls[1].messages as { content: unknown }[]).at(-1)!.content as { is_error: boolean; content: string }[];
+    expect(toolResult[0]).toMatchObject({ is_error: true, content: "Search is not available right now." });
+    expect(events.at(-1)).toMatchObject({ type: "answer", answered: false });
+  });
+
+  it("read_item refuses refs that were never searched", async () => {
+    const { claude, calls } = fakeClaude([tool("read_item", { ref: "S1" }), final({ answered: false, answer: "…", sources: [] })]);
+    await collect(askMaia({ ...base, ...fakeSupabase(), claude }));
+    const toolResult = (calls[1].messages as { content: unknown }[]).at(-1)!.content as { is_error: boolean }[];
+    expect(toolResult[0].is_error).toBe(true);
+  });
+
+  it("refusal and runaway loops end with an error event", async () => {
+    const refused = fakeClaude([{ stop_reason: "refusal", content: [] }]);
+    expect((await collect(askMaia({ ...base, ...fakeSupabase(), claude: refused.claude }))).at(-1)).toEqual({ type: "error", code: "refusal" });
+    const looping = fakeClaude([tool("search_intranet", { query: "x" })]);
+    expect((await collect(askMaia({ ...base, ...fakeSupabase(), claude: looping.claude }))).at(-1)).toEqual({ type: "error", code: "too_long" });
+  });
+
+  it("direct Claude API calls ask for server-side fallbacks", async () => {
+    const { claude, calls } = fakeClaude([final({ answered: false, answer: "…", sources: [] })], true);
+    await collect(askMaia({ ...base, ...fakeSupabase(), claude }));
+    expect(calls[0]).toMatchObject({ fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] });
+  });
+});

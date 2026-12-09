@@ -5,8 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BadgeCheck, CalendarDays, ClipboardCheck, ChevronDown, FolderOpen, Globe, GraduationCap, Home, LifeBuoy, ListChecks, LogOut, Menu, Newspaper,
-  ShieldCheck, UserCircle, Users, X,
+  ShieldCheck, Sparkles, UserCircle, Users, X,
 } from "lucide-react";
+import { askMaiaEnabled } from "@/lib/askMaia";
 import { getSupabase } from "@/lib/supabase/client";
 import { BRAND, COMPANIES, DEPARTMENTS, TOOLS } from "@/lib/intranet";
 import { LOCALES, LOCALE_NAMES, type Locale } from "@/lib/i18n/locale";
@@ -153,6 +154,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <NavItem href="/profile#assigned" icon={<ClipboardCheck className="h-4 w-4" />} label={t.nav.assignedToMe} active={false} onNavigate={close} />
       {nav("/resources", FolderOpen, t.nav.resources)}
       {nav("/help", LifeBuoy, t.nav.help)}
+      {askMaiaEnabled() && nav("/ask-maia", Sparkles, t.askMaia.nav)}
       {nav("/onboarding", ListChecks, t.nav.onboarding)}
       {session.isAdmin && (
         <NavItem href="/profile?tab=admin" icon={<ShieldCheck className="h-4 w-4" />} label={t.nav.admin} active={false} onNavigate={close} />

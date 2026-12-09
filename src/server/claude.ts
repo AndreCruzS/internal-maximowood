@@ -12,8 +12,9 @@ import { getVercelOidcToken } from "@vercel/oidc";
 const direct = () => Boolean(process.env.ANTHROPIC_API_KEY);
 export const claudeConfigured = () => direct() || Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
 
-export async function claude(): Promise<{ client: Anthropic; model: string }> {
-  if (direct()) return { client: new Anthropic(), model: "claude-opus-5-5" };
+/** `direct` is true when calling the Claude API itself (then API-only features such as server-side fallbacks are available). */
+export async function claude(): Promise<{ client: Anthropic; model: string; direct: boolean }> {
+  if (direct()) return { client: new Anthropic(), model: "claude-opus-5-5", direct: true };
   const apiKey = process.env.AI_GATEWAY_API_KEY || (await getVercelOidcToken());
-  return { client: new Anthropic({ apiKey, baseURL: "https://ai-gateway.vercel.sh" }), model: "anthropic/claude-opus-5.5" };
+  return { client: new Anthropic({ apiKey, baseURL: "https://ai-gateway.vercel.sh" }), model: "anthropic/claude-opus-5.5", direct: false };
 }
