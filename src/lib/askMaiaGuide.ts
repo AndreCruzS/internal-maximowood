@@ -21,13 +21,16 @@ export type GuidePage = {
   details: string;
   /** Extra words people may use, any language. */
   keywords: string;
+  /** When the page is open to everyone but only some people can do certain things there. Must match the app. */
+  access?: string;
 };
 
 /** Richer text for TOOLS entries (by href). Falls back to the tool's own description. */
-const TOOL_EXTRA: Record<string, { details?: string; keywords: string }> = {
+const TOOL_EXTRA: Record<string, { details?: string; keywords: string; access?: string }> = {
   "/calculator": {
     details:
       "Maximo's quote calculator for sales. Retail quote: end-customer prices for Thermo, Hardwood and Accoya products, with add-ons, waste, piece lengths and promo pricing; items go into a quote cart and you can download a PDF quote. The B2B quote (Distributor / Dealer tiers, live price sheet) and your saved quotes are in the same Quote Builder. From a quote you can send it to the customer or save it to HubSpot.",
+    access: "Everyone can make quotes and sees their own saved quotes; only intranet admins see everyone's.",
     keywords: "orçamento orcamento cotação cotacao quote quotation presupuesto cotización cotizacion calculadora calculator preço preco price cliente customer client pdf maximo deck decking thermo accoya hardwood",
   },
   "/tally": { keywords: "tally romaneio pacotes packs comprimentos lengths largos pedido order dividir split" },
@@ -41,7 +44,7 @@ const TOOL_EXTRA: Record<string, { details?: string; keywords: string }> = {
     keywords: "estoque stock inventory inventário inventario disponível disponivel available filial branch sku comprimento length",
   },
   "/expenses": { keywords: "despesas despesa gastos reembolso reimbursement recibo receipt cartão cartao card ramp fundos funds" },
-  "/vendors": { keywords: "fornecedor fornecedores vendor vendors proveedor proveedores ofac sanções sancoes sanctions banco bank" },
+  "/vendors": { access: "Everyone can look up vendors; only Finance and intranet admins add or change them.", keywords: "fornecedor fornecedores vendor vendors proveedor proveedores ofac sanções sancoes sanctions banco bank" },
   "/vendors/request": { keywords: "novo fornecedor new vendor cadastrar registrar register solicitar fornecedor nuevo proveedor" },
   "/travel": { keywords: "viagem viagens travel viaje viajes passagem passagens flight voo hotel carro car reserva booking procurement" },
   "/refer": { keywords: "indicar indicação indicacao referral refer candidato candidate vaga job opening recomendar referido" },
@@ -60,7 +63,7 @@ const PAGES: Omit<GuidePage, "id">[] = [
   { title: "News", href: "/news", details: "Company announcements; some are must-read and ask you to confirm you read them.", keywords: "notícias noticias news comunicados announcements avisos" },
   { title: "Onboarding", href: "/onboarding", details: "Onboarding for new people: the checklist of first steps, and new-hire setup for managers and HR.", keywords: "onboarding integração integracao bienvenida novo funcionário new hire primeiro dia first day contratação" },
   { title: "Handover", href: "/handover", details: "Handover when someone leaves or changes role: what to pass on and to whom (offboarding).", keywords: "handover offboarding desligamento saída saida salida passagem transição transition" },
-  { title: "Request a tool", href: "/tool-requests", details: "Ask the intranet team for a new tool that needs intranet data (people, approvals, HubSpot, Ramp…), and follow your request.", keywords: "pedir ferramenta request tool solicitar herramienta nova ferramenta new tool automação automation" },
+  { title: "Request a tool", href: "/tool-requests", details: "Ask the intranet team for a new tool that needs intranet data (people, approvals, HubSpot, Ramp…), and follow your request.", access: "You see your own requests and your departments'; intranet admins see all.", keywords: "pedir ferramenta request tool solicitar herramienta nova ferramenta new tool automação automation" },
   { title: "My profile", href: "/profile", details: "Your profile: photo, office, languages, birthday, start date, what people can ask you about; also your assigned to-dos.", keywords: "perfil profile foto photo meus dados my details" },
 ];
 
@@ -76,6 +79,7 @@ export function guidePages(): GuidePage[] {
       department: t.department,
       company: t.company,
       details: TOOL_EXTRA[t.href]?.details ?? t.description,
+      access: TOOL_EXTRA[t.href]?.access,
       keywords: `${t.description} ${TOOL_EXTRA[t.href]?.keywords ?? ""}`,
     }));
   const departments = DEPARTMENTS.map(d => ({

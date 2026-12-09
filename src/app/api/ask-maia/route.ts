@@ -48,10 +48,12 @@ export async function POST(request: NextRequest) {
   }
   if (!allowed) return NextResponse.json({ error: "daily_limit" }, { status: 429 });
 
-  const [locale, { data: person }] = await Promise.all([
+  const [locale, { data: person }, boss] = await Promise.all([
     getLocale(),
     supabase.from("people").select("live_country, office").eq("user_id", user.id).maybeSingle(),
+    supabase.rpc("ask_maia_my_manager"), // 0059; missing → no name
   ]);
+  const manager = (!boss.error && Array.isArray(boss.data) && boss.data[0]) || null;
   console.log(`[ask-maia] question (${question.length} chars)`); // never log the text
 
   const encoder = new TextEncoder();
@@ -59,7 +61,7 @@ export async function POST(request: NextRequest) {
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       try {
-        for await (const event of askMaia({ supabase, claude, question, history, locale, hrTeam: hrTeamFor(person) })) {
+        for await (const event of askMaia({ supabase, claude, question, history, locale, hrTeam: hrTeamFor(person), manager })) {
           send(event);
           if (event.type === "answer" && !event.answered) {
             const { error } = await supabase.from("assistant_unanswered").insert({ question, language: locale });

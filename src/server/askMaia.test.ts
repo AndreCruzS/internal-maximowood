@@ -18,10 +18,14 @@ const ROWS = [
   { kind: "playbook", id: "p1", title: "Time off policy", snippet: "Request time off in Rippling…", language: "en", url: null },
   { kind: "link", id: "l1", title: "HR handbook", snippet: "", language: null, url: "https://drive.google.com/handbook" },
 ];
-function fakeSupabase({ rows = ROWS, rpcError = null as null | { message: string } } = {}) {
+function fakeSupabase({ rows = ROWS, restricted = [] as unknown[], rpcError = null as null | { message: string } } = {}) {
   const rpcCalls: unknown[] = [];
   const supabase = {
-    rpc: async (fn: string, args: unknown) => { rpcCalls.push({ fn, args }); return { data: rpcError ? null : rows, error: rpcError }; },
+    rpc: async (fn: string, args: unknown) => {
+      rpcCalls.push({ fn, args });
+      if (rpcError) return { data: null, error: rpcError };
+      return { data: fn === "ask_maia_restricted_tools" ? restricted : rows, error: null };
+    },
     from: () => {
       const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { title: "Time off policy", body: "Full text: 20 days." }, error: null }) };
       return q;
@@ -105,6 +109,39 @@ describe("askMaia", () => {
     expect(answer.text).toBe("Use o [[S1]] e escolha Retail quote."); // unknown inline ref S7 removed
     expect(answer.sources).toEqual([{ ref: "S1", kind: "page", title: "Quote Builder", href: "/calculator" }]);
     expect(answer.answered).toBe(true);
+  });
+
+  it("a tool the person can't open: explained, never linked, with who to ask", async () => {
+    const restricted = [{
+      id: "t1", title: "Freight Rate Calculator", description: "Compares carrier rates for a shipment.",
+      department_id: "logistics", department_name: "Logistics", head_name: "Ana Souza", head_title: "Logistics Director",
+    }];
+    const { claude, calls } = fakeClaude([
+      tool("find_page", { query: "freight rate calculator" }),
+      final({ answered: true, answer: "Peça ao seu gestor.", sources: ["S9", "S8", "S7", "S6", "S5", "S4", "S3", "S2", "S1"] }),
+    ]);
+    const manager = { full_name: "Bruno Lima", title: "Sales Manager" };
+    const events = await collect(askMaia({ ...base, question: "freight rates", ...fakeSupabase({ restricted }), claude, manager }));
+    const sent = calls[0] as { messages: { content: unknown }[] };
+    expect(JSON.stringify(sent.messages)).toContain("This person's direct manager: Bruno Lima (Sales Manager)");
+    const results = JSON.parse(((calls[1].messages as { content: unknown }[]).at(-1)!.content as { content: string }[])[0].content);
+    const closed = results.find((r: { you_can_open: boolean }) => !r.you_can_open);
+    expect(closed).toEqual({
+      title: "Freight Rate Calculator", you_can_open: false, department: "Logistics",
+      what_it_does: "Compares carrier rates for a shipment.",
+      to_get_access: { ask_first: "Bruno Lima (Sales Manager)", who_approves: "Ana Souza (Logistics Director), Logistics" },
+      department_page_ref: expect.stringMatching(/^S\d+$/),
+    });
+    expect(JSON.stringify(results)).not.toContain("t1"); // no id, no URL for a closed tool
+    const answer = events.at(-1) as Extract<AskMaiaEvent, { type: "answer" }>;
+    expect(answer.sources).toContainEqual({ ref: closed.department_page_ref, kind: "page", title: "Logistics", href: "/departments/logistics" });
+  });
+
+  it("the intranet's own pages are marked open, with access notes", async () => {
+    const { claude, calls } = fakeClaude([tool("find_page", { query: "vendors fornecedor" }), final({ answered: true, answer: "[[S1]]", sources: [] })]);
+    await collect(askMaia({ ...base, ...fakeSupabase(), claude }));
+    const results = JSON.parse(((calls[1].messages as { content: unknown }[]).at(-1)!.content as { content: string }[])[0].content);
+    expect(results[0]).toMatchObject({ title: "Vendors", you_can_open: true, access_note: expect.stringMatching(/Finance/) });
   });
 
   it("direct Claude API calls ask for server-side fallbacks", async () => {

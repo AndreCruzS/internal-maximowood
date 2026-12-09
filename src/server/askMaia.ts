@@ -37,6 +37,17 @@ How to help
 - Be warm, practical and specific. End with the useful next step (the link to open, who to contact) rather than a
   generic offer to help.
 
+Access: Maia follows the intranet's access rules
+- Every result of find_page says whether this person can open it (you_can_open). Search results only ever contain
+  what they can open.
+- When something they need has you_can_open false: explain what it does (from what_it_does only), say plainly that
+  they don't have access to it yet, and tell them how to get it: ask their direct manager (named in the context) to
+  request access from the person responsible for the department that owns the tool (named in the result, with
+  the department page). Link the department page; there is no link to the tool itself.
+- If a result has an access_note (e.g. everyone can look but only Finance edits), mention it when it matters.
+- Never suggest ways around access, never guess what's inside a tool they can't open, and never say someone has
+  access unless the result says so.
+
 Where answers come from
 - Facts (rules, numbers, dates, deadlines, amounts, names, who approves what) come ONLY from tool results in this
   conversation. Never use general knowledge about laws, benefits or other companies, and never guess.
@@ -109,17 +120,22 @@ const ANSWER_SCHEMA = {
 } as const;
 
 type Seen = { ref: string; kind: SourceKind; id: string; title: string; url: string | null };
+type Restricted = { id: string; title: string; description: string; department_id: string; department_name: string; head_name: string | null; head_title: string | null };
 type Row = { kind: SourceKind; id: string; title: string; snippet: string; language: string | null; department_id: string | null; url: string | null };
 
 class ToolError extends Error {}
 
-export function contextFor({ locale, hrTeam, now = new Date() }: { locale: Locale; hrTeam: "br" | "us"; now?: Date }) {
+export type Boss = { full_name: string; title: string | null } | null;
+const personLabel = (p: Boss) => (p ? `${p.full_name}${p.title ? ` (${p.title})` : ""}` : null);
+
+export function contextFor({ locale, hrTeam, manager = null, now = new Date() }: { locale: Locale; hrTeam: "br" | "us"; manager?: Boss; now?: Date }) {
   const date = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", dateStyle: "full" }).format(now);
   return [
     "[context: written by the intranet, not by the person]",
     `Today: ${date}`,
     `Answer language: ${LANGUAGE[locale]}`,
     `HR team for this person: ${HR_TEAM[hrTeam]}`,
+    `This person's direct manager: ${personLabel(manager) ?? "not set in the org chart (say \"your direct manager\")"}`,
     "[/context]",
   ].join("\n");
 }
@@ -129,7 +145,7 @@ export function contextFor({ locale, hrTeam, now = new Date() }: { locale: Local
  * `supabase` must be the PERSON's client (cookies), never the service-role client.
  */
 export async function* askMaia({
-  supabase, claude, question, history, locale, hrTeam,
+  supabase, claude, question, history, locale, hrTeam, manager = null,
 }: {
   supabase: SupabaseClient;
   claude: () => Promise<ClaudeHandle>;
@@ -137,6 +153,8 @@ export async function* askMaia({
   history: Turn[];
   locale: Locale;
   hrTeam: "br" | "us";
+  /** The person's direct manager (org chart), for "ask your manager for access". */
+  manager?: Boss;
 }): AsyncGenerator<AskMaiaEvent> {
   const seen = new Map<string, Seen>(); // ref -> item
   const byKey = new Map<string, string>(); // kind:id -> ref
@@ -154,14 +172,33 @@ export async function* askMaia({
 
   async function runTool(name: string, input: Record<string, unknown>) {
     if (name === "find_page") {
-      return findPages(String(input.query ?? "").slice(0, 300)).map(p => ({
+      const query = String(input.query ?? "").slice(0, 300);
+      // The intranet's own pages: open to everyone signed in (some limit what you can do there: access_note).
+      const open = findPages(query).map(p => ({
         ref: remember("page", p.id, p.title, p.href),
         title: p.title,
+        you_can_open: true,
         where: p.href.startsWith("/") ? "intranet page" : "external site (opens in a new tab)",
         department: p.department ?? null,
         brand: p.company ?? null,
         what_it_does: p.details,
+        ...(p.access ? { access_note: p.access } : {}),
       }));
+      // Department-only tools this person can't open: described, never linked (0059). Missing function → none.
+      const { data, error } = await supabase.rpc("ask_maia_restricted_tools", { q: query, max_results: 4 });
+      if (error) console.warn("[ask-maia] restricted tools unavailable (is migration 0059 applied?)");
+      const closed = ((error ? [] : data ?? []) as Restricted[]).map(r => ({
+        title: r.title,
+        you_can_open: false,
+        department: r.department_name,
+        what_it_does: r.description || "(no description)",
+        to_get_access: {
+          ask_first: personLabel(manager) ?? "your direct manager",
+          who_approves: r.head_name ? `${personLabel({ full_name: r.head_name, title: r.head_title })}, ${r.department_name}` : `the head of ${r.department_name}`,
+        },
+        department_page_ref: remember("page", `department:${r.department_id}`, r.department_name, `/departments/${r.department_id}`),
+      }));
+      return [...open, ...closed];
     }
     if (name === "search_intranet") {
       const query = String(input.query ?? "").slice(0, 300);
@@ -186,7 +223,7 @@ export async function* askMaia({
 
   const messages: Msg[] = [
     ...history.map(t => ({ role: t.role, content: t.text }) as Msg),
-    { role: "user", content: `${contextFor({ locale, hrTeam })}\n\n<question>\n${question}\n</question>` },
+    { role: "user", content: `${contextFor({ locale, hrTeam, manager })}\n\n<question>\n${question}\n</question>` },
   ];
 
   const { client, model, direct } = await claude();
