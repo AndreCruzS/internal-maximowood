@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowUp, ExternalLink, Loader2, RotateCcw, ShieldAlert, Sparkles } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
 import { fmt } from "@/lib/i18n/locale";
-import { ASK_MAIA_MAX_QUESTION, findSensitive, type AskMaiaEvent, type Source } from "@/lib/askMaia";
+import { ASK_MAIA_MAX_QUESTION, answerAsText, findSensitive, splitAnswer, type AskMaiaEvent, type Source } from "@/lib/askMaia";
 
 type Entry = { role: "user" | "assistant"; text: string; sources?: Source[]; answered?: boolean };
 
@@ -30,7 +30,7 @@ export default function AskMaia() {
     if (!q || busy) return;
     if (findSensitive(q)) { setError(a.errSensitive); return; }
     setError(null);
-    const history = entries.map(({ role, text: tx }) => ({ role, text: tx }));
+    const history = entries.map(({ role, text: tx, sources }) => ({ role, text: role === "assistant" ? answerAsText(tx, sources ?? []) : tx }));
     setEntries(e => [...e, { role: "user", text: q }]);
     setQuestion("");
     setStatus(a.thinking);
@@ -118,22 +118,16 @@ export default function AskMaia() {
           </div>
         ) : (
           <div key={i} className="max-w-[90%] space-y-3 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3">
-            {/* plain text only: nothing the model writes is rendered as HTML or as a link */}
-            <p className="whitespace-pre-wrap text-gray-900">{e.text}</p>
+            {/* plain text; the only links are [[S1]] refs, resolved to sources the server built */}
+            <p className="whitespace-pre-wrap text-gray-900">
+              {splitAnswer(e.text, e.sources ?? []).map((part, j) => typeof part === "string" ? part : <SourceLink key={j} source={part} inline />)}
+            </p>
             {e.sources && e.sources.length > 0 && (
               <div className="border-t border-gray-100 pt-2">
                 <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{a.sources}</p>
                 <ul className="space-y-1">
                   {e.sources.map(s => (
-                    <li key={s.href + s.title}>
-                      {s.href.startsWith("/") ? (
-                        <Link href={s.href} className="text-sm text-[#009f67] hover:underline">{s.title}</Link>
-                      ) : (
-                        <a href={s.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-[#009f67] hover:underline">
-                          {s.title} <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                    </li>
+                    <li key={s.ref} className="text-sm"><SourceLink source={s} /></li>
                   ))}
                 </ul>
               </div>
@@ -170,5 +164,16 @@ export default function AskMaia() {
       </form>
       <p className="text-xs text-gray-400">{a.disclaimer}</p>
     </div>
+  );
+}
+
+function SourceLink({ source, inline = false }: { source: Source; inline?: boolean }) {
+  const cls = `text-[#009f67] hover:underline ${inline ? "font-semibold" : ""}`;
+  return source.href.startsWith("/") ? (
+    <Link href={source.href} className={cls}>{source.title}</Link>
+  ) : (
+    <a href={source.href} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-0.5 ${cls}`}>
+      {source.title}<ExternalLink className="h-3 w-3" />
+    </a>
   );
 }

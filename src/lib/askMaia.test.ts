@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanHistory, findSensitive, hrTeamFor, sourceHref } from "./askMaia";
+import { answerAsText, cleanHistory, findSensitive, hrTeamFor, sourceHref, splitAnswer, type Source } from "./askMaia";
+import { findPages } from "./askMaiaGuide";
 
 describe("findSensitive", () => {
   it("blocks SSN, valid CPF and card numbers", () => {
@@ -44,6 +45,9 @@ describe("sourceHref", () => {
     expect(sourceHref("link", "x", "https://drive.google.com/x")).toBe("https://drive.google.com/x");
     expect(sourceHref("link", "x", "javascript:alert(1)")).toBe("/departments/hr");
     expect(sourceHref("knowledge", "x", "http://insecure.example")).toBe("/knowledge");
+    expect(sourceHref("link", "x", "/departments/it/tools/abc")).toBe("/departments/it/tools/abc");
+    expect(sourceHref("link", "x", "//evil.example/x")).toBe("/departments/hr");
+    expect(sourceHref("page", "x", "/calculator")).toBe("/calculator");
   });
 });
 
@@ -53,5 +57,31 @@ describe("hrTeamFor", () => {
     expect(hrTeamFor({ live_country: "US", office: "curitiba" })).toBe("us");
     expect(hrTeamFor({ office: "curitiba" })).toBe("br");
     expect(hrTeamFor(null)).toBe("us");
+  });
+});
+
+describe("inline links", () => {
+  const src: Source[] = [{ ref: "S1", kind: "page", title: "Quote Builder", href: "/calculator" }];
+  it("splits text and known refs; drops unknown ones", () => {
+    expect(splitAnswer("Open [[S1]] now [[S9]].", src)).toEqual(["Open ", src[0], " now ", "."]);
+  });
+  it("history uses titles, not per-turn refs", () => {
+    expect(answerAsText("Open [[S1]] now.", src)).toBe("Open Quote Builder now.");
+  });
+});
+
+describe("findPages (the intranet guide)", () => {
+  it("finds the right tool in any language", () => {
+    expect(findPages("Preciso fazer um orçamento para um cliente Maximo")[0].href).toBe("/calculator");
+    expect(findPages("I need a quote for a customer")[0].href).toBe("/calculator");
+    expect(findPages("necesito una cotización")[0].href).toBe("/calculator");
+    expect(findPages("onde vejo o estoque")[0].href).toBe("/inventory");
+    expect(findPages("book a business trip flight")[0].href).toBe("/travel");
+    expect(findPages("quero pedir férias")[0].href).toBe("/hr");
+    expect(findPages("lista de preços")[0].href).toBe("/pricing");
+  });
+  it("returns nothing for empty or unrelated text", () => {
+    expect(findPages("")).toEqual([]);
+    expect(findPages("xyzzy qwerty")).toEqual([]);
   });
 });

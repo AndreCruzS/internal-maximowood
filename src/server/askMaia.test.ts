@@ -49,8 +49,8 @@ describe("askMaia", () => {
     expect(events.at(-1)).toEqual({
       type: "answer", text: "Peça pelo Rippling.", answered: true,
       sources: [
-        { kind: "playbook", title: "Time off policy", href: "/playbooks/p1" },
-        { kind: "link", title: "HR handbook", href: "https://drive.google.com/handbook" },
+        { ref: "S1", kind: "playbook", title: "Time off policy", href: "/playbooks/p1" },
+        { ref: "S2", kind: "link", title: "HR handbook", href: "https://drive.google.com/handbook" },
       ], // S99 was never retrieved: dropped
     });
     expect(rpcCalls).toEqual([{ fn: "ask_maia_search", args: { q: "férias time off", max_results: 8 } }]);
@@ -90,6 +90,21 @@ describe("askMaia", () => {
     expect((await collect(askMaia({ ...base, ...fakeSupabase(), claude: refused.claude }))).at(-1)).toEqual({ type: "error", code: "refusal" });
     const looping = fakeClaude([tool("search_intranet", { query: "x" })]);
     expect((await collect(askMaia({ ...base, ...fakeSupabase(), claude: looping.claude }))).at(-1)).toEqual({ type: "error", code: "too_long" });
+  });
+
+  it("find_page sends people to the right tool, linked inline", async () => {
+    const { claude, calls } = fakeClaude([
+      tool("find_page", { query: "orçamento cliente Maximo" }),
+      final({ answered: true, answer: "Use o [[S1]] e escolha Retail quote. [[S7]]", sources: [] }),
+    ]);
+    const events = await collect(askMaia({ ...base, question: "Preciso fazer um orçamento para um cliente Maximo", ...fakeSupabase(), claude }));
+    const pages = JSON.parse(((calls[1].messages as { content: unknown }[]).at(-1)!.content as { content: string }[])[0].content);
+    expect(pages[0]).toMatchObject({ ref: "S1", title: "Quote Builder", where: "intranet page" });
+    expect(pages[0].what_it_does).toMatch(/quote/i);
+    const answer = events.at(-1) as Extract<AskMaiaEvent, { type: "answer" }>;
+    expect(answer.text).toBe("Use o [[S1]] e escolha Retail quote."); // unknown inline ref S7 removed
+    expect(answer.sources).toEqual([{ ref: "S1", kind: "page", title: "Quote Builder", href: "/calculator" }]);
+    expect(answer.answered).toBe(true);
   });
 
   it("direct Claude API calls ask for server-side fallbacks", async () => {

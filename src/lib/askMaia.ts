@@ -8,8 +8,9 @@ export const ASK_MAIA_MAX_QUESTION = 2000;
 export const ASK_MAIA_MAX_TURNS = 8;
 export const ASK_MAIA_DAILY_LIMIT_DEFAULT = 40;
 
-export type SourceKind = "faq" | "playbook" | "knowledge" | "link";
-export type Source = { kind: SourceKind; title: string; href: string };
+export type SourceKind = "faq" | "playbook" | "knowledge" | "link" | "page";
+/** `ref` ("S1") is how the answer text points at it inline: [[S1]]. */
+export type Source = { ref: string; kind: SourceKind; title: string; href: string };
 export type Turn = { role: "user" | "assistant"; text: string };
 
 /** One line of the NDJSON stream sent by /api/ask-maia. */
@@ -76,7 +77,8 @@ export function cleanHistory(raw: unknown): Turn[] {
 
 // ── Sources ──────────────────────────────────────────────────────────────────────────────────────
 
-const safeUrl = (url: string | null | undefined) => (url && /^https:\/\//i.test(url) ? url : null);
+/** An https URL, or an in-app path ("/departments/hr/tools/…"); never "//host", "javascript:" or anything else. */
+const safeUrl = (url: string | null | undefined) => (url && (/^https:\/\//i.test(url) || /^\/(?![/\\])/.test(url)) ? url : null);
 
 /** Where a source opens: the intranet page for it, or its own https link. Never anything else. */
 export function sourceHref(kind: SourceKind, id: string, url: string | null | undefined): string {
@@ -85,6 +87,7 @@ export function sourceHref(kind: SourceKind, id: string, url: string | null | un
     case "playbook": return `/playbooks/${encodeURIComponent(id)}`;
     case "knowledge": return safeUrl(url) ?? "/knowledge";
     case "link": return safeUrl(url) ?? "/departments/hr";
+    case "page": return safeUrl(url) ?? "/";
   }
 }
 
@@ -93,3 +96,27 @@ export function hrTeamFor(person: { live_country?: string | null; office?: strin
   if (person?.live_country) return person.live_country === "BR" ? "br" : "us";
   return person?.office === "curitiba" ? "br" : "us";
 }
+
+// ── Inline links in answers ──────────────────────────────────────────────────────────────────────
+
+/** The answer may point at a source inline with [[S1]]. */
+export const INLINE_REF = /\[\[(S\d{1,3})\]\]/g;
+
+/** Splits an answer into text and source links, for rendering. Unknown refs are dropped. */
+export function splitAnswer(text: string, sources: Source[]): Array<string | Source> {
+  const byRef = new Map(sources.map(s => [s.ref, s]));
+  const out: Array<string | Source> = [];
+  let last = 0;
+  for (const m of text.matchAll(INLINE_REF)) {
+    if (m.index! > last) out.push(text.slice(last, m.index));
+    const src = byRef.get(m[1]);
+    if (src) out.push(src);
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+/** The answer as plain text for the history sent back next turn (refs are per turn, so use the titles). */
+export const answerAsText = (text: string, sources: Source[]) =>
+  splitAnswer(text, sources).map(p => (typeof p === "string" ? p : p.title)).join("");
