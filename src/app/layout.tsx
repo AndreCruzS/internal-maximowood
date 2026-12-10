@@ -43,7 +43,7 @@ export default async function RootLayout({
         <I18nProvider locale={locale}>
         <Providers>
           <TooltipProvider>
-            <Toaster />
+            <Toaster offset={{ bottom: 88 }} mobileOffset={{ bottom: 88 }} />
             {children}
           </TooltipProvider>
         </Providers>

@@ -14,7 +14,13 @@ type Entry = { role: "user" | "assistant"; text: string; sources?: Source[]; ans
  * `initialQuestion` (the home page's box, /ask-maia?q=…) is asked once on arrival, then dropped from the URL
  * so a reload doesn't ask it again.
  */
-export default function AskMaia({ initialQuestion = "" }: { initialQuestion?: string }) {
+export default function AskMaia({ initialQuestion = "", compact = false, headerActions }: {
+  initialQuestion?: string;
+  /** The corner chat panel (AskMaiaWidget): header bar, scrolling messages, box at the bottom. */
+  compact?: boolean;
+  /** Extra buttons in the compact header (open full page, close). */
+  headerActions?: React.ReactNode;
+}) {
   const { t } = useI18n();
   const a = t.askMaia;
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -88,6 +94,118 @@ export default function AskMaia({ initialQuestion = "" }: { initialQuestion?: st
     void ask(initialQuestion);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, [initialQuestion]);
+
+
+  const reset = () => { setEntries([]); setError(null); };
+
+  const examples = entries.length === 0 && (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-gray-700">{a.tryAsking}</p>
+      <div className="flex flex-wrap gap-2">
+        {[a.example1, a.example2, a.example3].map(ex => (
+          <button key={ex} type="button" onClick={() => ask(ex)} disabled={busy}
+            className={`rounded-full border border-gray-300 bg-white text-gray-700 hover:border-[#009f67] hover:text-[#009f67] ${compact ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm"}`}>
+            {ex}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const privacy = (
+    <div className={`flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 ${compact ? "text-xs" : "text-sm"}`}>
+      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{a.privacy}</span>
+    </div>
+  );
+
+  const messages = (
+    <div className="space-y-4">
+      {entries.map((e, i) => e.role === "user" ? (
+        <div key={i} className={`ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#009f67] px-4 py-2.5 text-white ${compact ? "text-sm" : ""}`}>
+          {e.text}
+        </div>
+      ) : (
+        <div key={i} className={`space-y-3 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3 ${compact ? "max-w-[95%] text-sm" : "max-w-[90%]"}`}>
+          {/* plain text; the only links are [[S1]] refs, resolved to sources the server built */}
+          <p className="whitespace-pre-wrap text-gray-900">
+            {splitAnswer(e.text, e.sources ?? []).map((part, j) => typeof part === "string" ? part : <SourceLink key={j} source={part} inline />)}
+          </p>
+          {e.sources && e.sources.length > 0 && (
+            <div className="border-t border-gray-100 pt-2">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{a.sources}</p>
+              <ul className="space-y-1">
+                {e.sources.map(s => (
+                  <li key={s.ref} className="text-sm"><SourceLink source={s} /></li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {e.answered === false && (
+            <Link href="/departments/hr" className="inline-block text-sm font-semibold text-[#009f67] hover:underline">{a.openHr}</Link>
+          )}
+        </div>
+      ))}
+      {status && (
+        <div className="flex items-center gap-2 text-sm text-gray-500">
+          <Loader2 className="h-4 w-4 animate-spin" /> {status}
+        </div>
+      )}
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <div ref={bottom} />
+    </div>
+  );
+
+  const form = (
+    <form onSubmit={e => { e.preventDefault(); ask(question); }} className="relative">
+      <textarea
+        value={question}
+        onChange={e => setQuestion(e.target.value.slice(0, ASK_MAIA_MAX_QUESTION))}
+        onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(question); } }}
+        placeholder={a.placeholder}
+        rows={compact ? 2 : 3}
+        disabled={busy}
+        aria-label={a.placeholder}
+        className="w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2.5 pr-12 text-sm outline-none focus:border-[#009f67] disabled:bg-gray-50"
+      />
+      <button type="submit" disabled={busy || !question.trim()} aria-label={a.ask}
+        className="absolute bottom-3 right-3 rounded-full bg-[#009f67] p-1.5 text-white disabled:opacity-40">
+        <ArrowUp className="h-4 w-4" />
+      </button>
+    </form>
+  );
+
+  const newChat = entries.length > 0 && (
+    <button type="button" onClick={reset} disabled={busy}
+      className={compact
+        ? "flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-white/90 hover:bg-white/15 disabled:opacity-50"
+        : "flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"}>
+      <RotateCcw className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> {a.newChat}
+    </button>
+  );
+
+  if (compact) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="flex items-center gap-2 bg-[#00704a] px-4 py-3 text-white">
+          <Sparkles className="h-5 w-5 shrink-0" />
+          <p className="flex-1 font-black">{a.title}</p>
+          {newChat}
+          {headerActions}
+        </div>
+        <div className="flex-1 space-y-4 overflow-y-auto bg-gray-50 p-4">
+          {privacy}
+          {examples}
+          {messages}
+        </div>
+        <div className="space-y-1.5 border-t border-gray-200 bg-white p-3">
+          {form}
+          <p className="text-[11px] text-gray-400">{a.disclaimer}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex items-start justify-between gap-4">
@@ -97,84 +215,12 @@ export default function AskMaia({ initialQuestion = "" }: { initialQuestion?: st
           </h1>
           <p className="text-gray-500">{a.subtitle}</p>
         </div>
-        {entries.length > 0 && (
-          <button type="button" onClick={() => { setEntries([]); setError(null); }} disabled={busy}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-            <RotateCcw className="h-4 w-4" /> {a.newChat}
-          </button>
-        )}
+        {newChat}
       </div>
-
-      <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>{a.privacy}</span>
-      </div>
-
-      {entries.length === 0 && (
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-gray-700">{a.tryAsking}</p>
-          <div className="flex flex-wrap gap-2">
-            {[a.example1, a.example2, a.example3].map(ex => (
-              <button key={ex} type="button" onClick={() => ask(ex)} disabled={busy}
-                className="rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:border-[#009f67] hover:text-[#009f67]">
-                {ex}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="space-y-4">
-        {entries.map((e, i) => e.role === "user" ? (
-          <div key={i} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#009f67] px-4 py-2.5 text-white">
-            {e.text}
-          </div>
-        ) : (
-          <div key={i} className="max-w-[90%] space-y-3 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3">
-            {/* plain text; the only links are [[S1]] refs, resolved to sources the server built */}
-            <p className="whitespace-pre-wrap text-gray-900">
-              {splitAnswer(e.text, e.sources ?? []).map((part, j) => typeof part === "string" ? part : <SourceLink key={j} source={part} inline />)}
-            </p>
-            {e.sources && e.sources.length > 0 && (
-              <div className="border-t border-gray-100 pt-2">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{a.sources}</p>
-                <ul className="space-y-1">
-                  {e.sources.map(s => (
-                    <li key={s.ref} className="text-sm"><SourceLink source={s} /></li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {e.answered === false && (
-              <Link href="/departments/hr" className="inline-block text-sm font-semibold text-[#009f67] hover:underline">{a.openHr}</Link>
-            )}
-          </div>
-        ))}
-        {status && (
-          <div className="flex items-center gap-2 text-sm text-gray-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> {status}
-          </div>
-        )}
-        <div ref={bottom} />
-      </div>
-
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-
-      <form onSubmit={e => { e.preventDefault(); ask(question); }} className="relative">
-        <textarea
-          value={question}
-          onChange={e => setQuestion(e.target.value.slice(0, ASK_MAIA_MAX_QUESTION))}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(question); } }}
-          placeholder={a.placeholder}
-          rows={3}
-          disabled={busy}
-          className="w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2.5 pr-12 text-sm outline-none focus:border-[#009f67] disabled:bg-gray-50"
-        />
-        <button type="submit" disabled={busy || !question.trim()} aria-label={a.ask}
-          className="absolute bottom-3 right-3 rounded-full bg-[#009f67] p-1.5 text-white disabled:opacity-40">
-          <ArrowUp className="h-4 w-4" />
-        </button>
-      </form>
+      {privacy}
+      {examples}
+      {messages}
+      {form}
       <p className="text-xs text-gray-400">{a.disclaimer}</p>
     </div>
   );

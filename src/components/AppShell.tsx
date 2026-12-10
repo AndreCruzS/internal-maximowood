@@ -8,6 +8,7 @@ import {
   ShieldCheck, Sparkles, UserCircle, Users, X,
 } from "lucide-react";
 import { askMaiaEnabled } from "@/lib/askMaia";
+import AskMaiaWidget from "@/components/askMaia/AskMaiaWidget";
 import { getSupabase } from "@/lib/supabase/client";
 import { BRAND, COMPANIES, DEPARTMENTS, TOOLS } from "@/lib/intranet";
 import { LOCALES, LOCALE_NAMES, type Locale } from "@/lib/i18n/locale";
@@ -213,6 +214,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">{children}</main>
+          {askMaiaEnabled() && <AskMaiaWidget />}
         </div>
       </div>
     </MeProvider>

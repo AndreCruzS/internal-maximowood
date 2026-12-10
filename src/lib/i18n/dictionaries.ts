@@ -399,7 +399,7 @@ const en = {
     fromRippling: "From Rippling", managedHint: "Title, department, manager, start date, office and company come from Rippling. Change them there.",
   },
   askMaia: {
-    title: "Ask Maia", nav: "Ask Maia", homeHint: "Find the right tool, or ask about HR, policies and how things work.",
+    title: "Ask Maia", nav: "Ask Maia", openFull: "Open full page", close: "Close", homeHint: "Find the right tool, or ask about HR, policies and how things work.",
     subtitle: "The intranet assistant: it finds the right tool or page, and answers HR, policy and “how do I…” questions from intranet content you can see, with links.",
     privacy: "Don't type salaries, medical details, SSN, CPF or card numbers. Conversations aren't saved: they disappear when you leave this page.",
     tryAsking: "Try asking", example1: "I need to make a quote for a Maximo customer", example2: "How do I request time off?", example3: "What is the travel policy?",
@@ -1652,7 +1652,7 @@ const es: Dict = {
     fromRippling: "Desde Rippling", managedHint: "Cargo, departamento, gerente, fecha de inicio, oficina y empresa vienen de Rippling. Cámbialos allí.",
   },
   askMaia: {
-    title: "Pregúntale a Maia", nav: "Pregúntale a Maia", homeHint: "Encuentra la herramienta correcta o pregunta sobre RR. HH., políticas y cómo se hacen las cosas.",
+    title: "Pregúntale a Maia", nav: "Pregúntale a Maia", openFull: "Abrir en página completa", close: "Cerrar", homeHint: "Encuentra la herramienta correcta o pregunta sobre RR. HH., políticas y cómo se hacen las cosas.",
     subtitle: "La asistente de la intranet: encuentra la herramienta o página correcta y responde preguntas de RR. HH., políticas y “¿cómo hago…?” con contenido de la intranet que puedes ver, con enlaces.",
     privacy: "No escribas salarios, datos médicos, SSN, CPF ni números de tarjeta. Las conversaciones no se guardan: desaparecen al salir de esta página.",
     tryAsking: "Prueba preguntar", example1: "Necesito hacer una cotización para un cliente de Maximo", example2: "¿Cómo pido vacaciones?", example3: "¿Cuál es la política de viajes?",
@@ -2903,7 +2903,7 @@ const pt: Dict = {
     fromRippling: "Do Rippling", managedHint: "Cargo, departamento, gestor, data de início, escritório e empresa vêm do Rippling. Altere por lá.",
   },
   askMaia: {
-    title: "Pergunte à Maia", nav: "Pergunte à Maia", homeHint: "Encontre a ferramenta certa ou pergunte sobre RH, políticas e como as coisas funcionam.",
+    title: "Pergunte à Maia", nav: "Pergunte à Maia", openFull: "Abrir em página inteira", close: "Fechar", homeHint: "Encontre a ferramenta certa ou pergunte sobre RH, políticas e como as coisas funcionam.",
     subtitle: "A assistente da intranet: encontra a ferramenta ou página certa e responde dúvidas de RH, políticas e “como eu faço…” com conteúdo da intranet que você pode ver, com links.",
     privacy: "Não digite salários, dados médicos, SSN, CPF ou números de cartão. As conversas não são salvas: somem quando você sai desta página.",
     tryAsking: "Experimente perguntar", example1: "Preciso fazer um orçamento para um cliente Maximo", example2: "Como eu peço férias?", example3: "Qual é a política de viagens?",
