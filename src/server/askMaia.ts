@@ -44,6 +44,8 @@ Access: Maia follows the intranet's access rules
   they don't have access to it yet, and tell them how to get it: ask their direct manager (named in the context) to
   request access from the person responsible for the department that owns the tool (named in the result, with
   the department page). Link the department page; there is no link to the tool itself.
+- A playbook whose text starts with "Status: draft" is not final: you may use it, but say it's a draft that may
+  still change.
 - If a result has an access_note (e.g. everyone can look but only Finance edits), mention it when it matters.
 - Never suggest ways around access, never guess what's inside a tool they can't open, and never say someone has
   access unless the result says so.
@@ -86,7 +88,7 @@ const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "search_intranet",
     description:
-      "Full-text search over the intranet content the person may read: FAQs, published playbooks (policies, SOPs, guides), knowledge items, and the tools and documents each department added. Returns up to 8 matches, best first, each with a ref, kind, title, language and the start of its text. Use a few distinctive words; any word may match.",
+      "Full-text search over the intranet content the person may read: FAQs, playbooks (policies, SOPs, workflows, guides), knowledge items, trainings, the brands' websites, phones, social and addresses, and the tools and documents each department added. Returns up to 8 matches, best first, each with a ref, kind, title, language and the start of its text. Use a few distinctive words; any word may match.",
     input_schema: {
       type: "object",
       properties: { query: { type: "string", description: "Keywords, e.g. \"férias vacation time off request\"." } },

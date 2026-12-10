@@ -8,7 +8,7 @@ export const ASK_MAIA_MAX_QUESTION = 2000;
 export const ASK_MAIA_MAX_TURNS = 8;
 export const ASK_MAIA_DAILY_LIMIT_DEFAULT = 40;
 
-export type SourceKind = "faq" | "playbook" | "knowledge" | "link" | "page";
+export type SourceKind = "faq" | "playbook" | "knowledge" | "link" | "page" | "brand" | "training";
 /** `ref` ("S1") is how the answer text points at it inline: [[S1]]. */
 export type Source = { ref: string; kind: SourceKind; title: string; href: string };
 export type Turn = { role: "user" | "assistant"; text: string };
@@ -88,6 +88,8 @@ export function sourceHref(kind: SourceKind, id: string, url: string | null | un
     case "knowledge": return safeUrl(url) ?? "/knowledge";
     case "link": return safeUrl(url) ?? "/departments/hr";
     case "page": return safeUrl(url) ?? "/";
+    case "brand": return safeUrl(url) ?? "/";
+    case "training": return `/onboarding/learn/${encodeURIComponent(id)}`;
   }
 }
 

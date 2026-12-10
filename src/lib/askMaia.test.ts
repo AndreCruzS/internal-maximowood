@@ -48,6 +48,8 @@ describe("sourceHref", () => {
     expect(sourceHref("link", "x", "/departments/it/tools/abc")).toBe("/departments/it/tools/abc");
     expect(sourceHref("link", "x", "//evil.example/x")).toBe("/departments/hr");
     expect(sourceHref("page", "x", "/calculator")).toBe("/calculator");
+    expect(sourceHref("brand", "x", "/brands/maximo")).toBe("/brands/maximo");
+    expect(sourceHref("training", "t1", null)).toBe("/onboarding/learn/t1");
   });
 });
 
