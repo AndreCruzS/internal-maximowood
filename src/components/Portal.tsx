@@ -12,6 +12,8 @@ import WhosOut from "@/components/home/WhosOut";
 import Kudos from "@/components/home/Kudos";
 import PollCard from "@/components/polls/PollCard";
 import NextHoliday from "@/components/holidays/NextHoliday";
+import AskMaiaCard from "@/components/home/AskMaiaCard";
+import { askMaiaEnabled } from "@/lib/askMaia";
 import { HandoverBanner, ItSetupBanner, MustReadBanner, OnboardingCard, PlaybookTodos, ReceiptAskBanner } from "@/components/home/HomeBanners";
 import { useI18n } from "@/components/I18nProvider";
 import { inLanguage } from "@/lib/i18n/translations";
@@ -77,14 +79,17 @@ function UpcomingEvents({ events }: { events: CalendarEvent[] }) {
   );
 }
 
-/** Quick links: the viewer's ⭐ shortcuts, or the default pinned tools until they pick their own. */
+/** How many quick links the home shows: the rest live on the department pages. */
+const QUICK_LINKS = 5;
+
+/** Quick links: the viewer's first ⭐ shortcuts, or the first pinned tools until they pick their own. */
 function QuickLinks() {
   const { t } = useI18n();
   const me = useMe();
   if (me.loaded && me.shortcuts.length > 0) {
     return (
       <div className="-mx-2">
-        {me.shortcuts.map(s => (
+        {me.shortcuts.slice(0, QUICK_LINKS).map(s => (
           <Link
             key={s.id}
             href={s.href}
@@ -105,7 +110,7 @@ function QuickLinks() {
   return (
     <>
       <div className="-mx-2">
-        {TOOLS.filter(x => x.pinned).map(x => (
+        {TOOLS.filter(x => x.pinned).slice(0, QUICK_LINKS).map(x => (
           <ToolLink key={x.href} tool={x} />
         ))}
       </div>
@@ -143,14 +148,22 @@ export default function Portal({ name, events, home }: { name: string; isAdmin: 
       <HandoverBanner due={home.handoverDue} />
       <ReceiptAskBanner count={home.receiptAsks} />
       <PlaybookTodos todos={home.playbookTodos} names={Object.fromEntries(home.people.map(p => [p.id, p.full_name]))} />
-      <NextHoliday calendar={home.holidayCalendar} holidays={home.holidays} />
+      {/* Ask Maia first; the next holiday is a small card beside it (or the full banner when Maia is off). */}
+      {askMaiaEnabled() ? (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <AskMaiaCard className="lg:col-span-2" />
+          <NextHoliday compact calendar={home.holidayCalendar} holidays={home.holidays} />
+        </div>
+      ) : (
+        <NextHoliday calendar={home.holidayCalendar} holidays={home.holidays} />
+      )}
       {/* Portal onboarding is for new employees only (company onboarding comes later). */}
       {home.isNewEmployee && <OnboardingCard total={home.onboarding.items.length} done={doneItems} />}
 
       {/* Featured + Quick links */}
       <div className="grid gap-6 lg:grid-cols-3">
         <section
-          className="relative overflow-hidden rounded-xl p-8 text-white shadow-sm lg:col-span-2"
+          className="relative overflow-hidden rounded-xl p-6 text-white shadow-sm lg:col-span-2"
           style={{ background: `linear-gradient(135deg, ${BRAND.greenDark} 0%, ${BRAND.green} 100%)` }}
         >
           {featured?.image_url ? (
@@ -158,13 +171,13 @@ export default function Portal({ name, events, home }: { name: string; isAdmin: 
             <img src={featured.image_url} alt="" aria-hidden className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-2/5 object-cover opacity-90 [mask-image:linear-gradient(to_right,transparent,black_40%)] md:block" />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src="/brand/gmx-symbol.png" alt="" aria-hidden className="pointer-events-none absolute -right-10 -top-6 h-72 w-72 opacity-15 brightness-0 invert" />
+            <img src="/brand/gmx-symbol.png" alt="" aria-hidden className="pointer-events-none absolute -right-8 -top-6 h-56 w-56 opacity-15 brightness-0 invert" />
           )}
           <p className="relative text-xs font-bold uppercase tracking-widest text-white/80">{featured ? t.news.featured : t.home.heroLabel}</p>
-          <h2 className="relative mt-2 max-w-md text-3xl font-black leading-tight">{featured ? featured.title : t.home.heroTitle}</h2>
+          <h2 className="relative mt-2 max-w-md text-2xl font-black leading-tight">{featured ? featured.title : t.home.heroTitle}</h2>
           <p className="relative mt-3 line-clamp-3 max-w-md text-white/85">{featured ? featured.body : t.home.heroText}</p>
           {featured ? (
-            <Link href={`/news/${featured.id}`} className="relative mt-6 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#00704a] hover:bg-white/90">
+            <Link href={`/news/${featured.id}`} className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#00704a] hover:bg-white/90">
               {t.home.readMore} <ArrowRight className="h-4 w-4" />
             </Link>
           ) : (

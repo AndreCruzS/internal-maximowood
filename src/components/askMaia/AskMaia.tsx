@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, ExternalLink, Loader2, RotateCcw, ShieldAlert, Sparkles } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
@@ -9,8 +9,12 @@ import { ASK_MAIA_MAX_QUESTION, answerAsText, findSensitive, splitAnswer, type A
 
 type Entry = { role: "user" | "assistant"; text: string; sources?: Source[]; answered?: boolean };
 
-/** The conversation lives only in this component: nothing is saved, on the server or in the browser. */
-export default function AskMaia() {
+/**
+ * The conversation lives only in this component: nothing is saved, on the server or in the browser.
+ * `initialQuestion` (the home page's box, /ask-maia?q=…) is asked once on arrival, then dropped from the URL
+ * so a reload doesn't ask it again.
+ */
+export default function AskMaia({ initialQuestion = "" }: { initialQuestion?: string }) {
   const { t } = useI18n();
   const a = t.askMaia;
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -19,6 +23,7 @@ export default function AskMaia() {
   const [error, setError] = useState<string | null>(null);
   const busy = status !== null;
   const bottom = useRef<HTMLDivElement>(null);
+  const askedInitial = useRef(false);
 
   const errorText = (code: string) => ({
     sensitive: a.errSensitive, daily_limit: a.errDailyLimit, not_configured: a.errNotConfigured,
@@ -75,6 +80,14 @@ export default function AskMaia() {
     }
   }
 
+
+  useEffect(() => {
+    if (askedInitial.current || !initialQuestion.trim()) return;
+    askedInitial.current = true;
+    window.history.replaceState(null, "", "/ask-maia");
+    void ask(initialQuestion);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, [initialQuestion]);
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex items-start justify-between gap-4">
