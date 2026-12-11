@@ -48,6 +48,8 @@ type Props = {
   onItemsChange?: (items: QuoteCartItem[]) => void;
   /** Retail: the customer's ZIP from the calculator, which set the prices. */
   customerZip?: string | null;
+  /** Retail: a quote created before ZIP pricing, which keeps standard prices. */
+  legacyPricing?: boolean;
 };
 
 /** Lead time choices in the quote dialog. */
@@ -152,8 +154,8 @@ type SaveMode = "save" | "download" | QuoteAction;
 // ── Main Modal ────────────────────────────────────────────────────────────────
 // Parents remount this with `key` when a different saved quote is opened, so
 // the fields initialise from `savedQuote` once.
-export default function QuoteModal({ open, onClose, items, calculator, savedQuote, onSaved, onItemsChange, customerZip = null }: Props) {
-  const area = calculator === "retail" ? territoryForZip(customerZip) : null;
+export default function QuoteModal({ open, onClose, items, calculator, savedQuote, onSaved, onItemsChange, customerZip = null, legacyPricing = false }: Props) {
+  const area = calculator === "retail" && !legacyPricing ? territoryForZip(customerZip) : null;
   const queryClient = useQueryClient();
 
   const [companyName, setCompanyName] = useState(savedQuote?.company ?? "");
@@ -460,6 +462,12 @@ export default function QuoteModal({ open, onClose, items, calculator, savedQuot
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               <p className="font-bold">ZIP {area.zip} ({area.state}) · {TERRITORIES[area.territory].name}</p>
               <p className="mt-0.5">The PDF says: “{BALLPARK_TERM}”</p>
+            </div>
+          )}
+          {calculator === "retail" && legacyPricing && (
+            <div className="rounded-lg border border-[#E5E7EB] bg-gray-50 px-3 py-2 text-xs text-[#444]">
+              <p className="font-bold">Standard pricing</p>
+              <p className="mt-0.5">Created before ZIP code pricing and already sent, so it keeps the standard list.</p>
             </div>
           )}
 

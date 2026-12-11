@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cleanZip, preFinishColorPrice, preFinishTexturePrice, stateForZip, territoryForZip, territoryPrice, type PricedProduct,
+  cleanZip, preFinishColorPrice, pricedBeforeZips, preFinishTexturePrice, stateForZip, territoryForZip, territoryPrice, type PricedProduct,
 } from "./territories";
 
 const ayousNg: PricedProduct = { species: "AYOUS", nominalSize: "1 x 6", profile: "V JOINT / NICKEL GAP", priceRL: 5.82, priceFixed: 7.76, priceDist: 2.69 };
@@ -107,9 +107,26 @@ describe("territoryPrice", () => {
 describe("add-ons", () => {
   it("prices pre-finish by territory", () => {
     expect(preFinishColorPrice(2.4, "standard")).toBe(2.4);
-    expect(preFinishColorPrice(2.7, "hardwoods")).toBe(4.15);
+    expect(preFinishColorPrice(2.7, "hardwoods", "AZ")).toBe(4.15);
+    expect(preFinishColorPrice(2.7, "hardwoods", "CA")).toBe(2.2);
+    expect(preFinishColorPrice(2.4, "hardwoods", "WA")).toBe(2.2);
+    expect(preFinishColorPrice(2.4, "hardwoods")).toBe(2.2);
     expect(preFinishColorPrice(2.7, "russin")).toBe(2.2);
     expect(preFinishTexturePrice(0.5, "hardwoods")).toBe(1.5);
     expect(preFinishTexturePrice(0.5, "russin")).toBe(0.5);
+  });
+});
+
+describe("quotes sent before ZIP pricing", () => {
+  it("keeps standard pricing for quotes created up to 11 Dec 2026 (US Eastern)", () => {
+    expect(pricedBeforeZips("2026-11-30T15:00:00Z")).toBe(true);
+    expect(pricedBeforeZips("2026-12-11T23:59:00-05:00")).toBe(true);
+    expect(pricedBeforeZips("2026-12-12T04:59:59Z")).toBe(true);
+    expect(pricedBeforeZips("2026-12-12T05:00:00Z")).toBe(false);
+    expect(pricedBeforeZips("2026-12-15T12:00:00Z")).toBe(false);
+  });
+  it("treats a new quote (no date) as priced by ZIP", () => {
+    expect(pricedBeforeZips(null)).toBe(false);
+    expect(pricedBeforeZips("")).toBe(false);
   });
 });

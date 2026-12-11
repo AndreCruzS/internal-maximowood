@@ -2,6 +2,9 @@ import type { QuoteCartItem } from "@/components/QuoteModal";
 import { quoteItemsTotal, type QuoteInput, type SavedQuote } from "@/lib/quotes";
 import { TERRITORIES, cleanZip, territoryForZip, type TerritoryId } from "@/lib/territories";
 
+/** Options for a quote created before ZIP pricing: it keeps standard prices whatever its ZIP. */
+export type QuotePricingOptions = { legacyPricing?: boolean };
+
 export const MAX_QUOTE_ITEMS = 200;
 
 export type QuoteRow = {
@@ -84,7 +87,7 @@ export function rowToQuote(row: QuoteRow): SavedQuote {
   };
 }
 
-export function quoteToRow(q: QuoteInput) {
+export function quoteToRow(q: QuoteInput, { legacyPricing = false }: QuotePricingOptions = {}) {
   return {
     project_name: q.projectName,
     calculator: q.calculator,
@@ -97,7 +100,7 @@ export function quoteToRow(q: QuoteInput) {
     shipping: q.shipping,
     lead_time_weeks: q.leadTimeWeeks,
     customer_zip: q.customerZip ?? null,
-    pricing_territory: territoryForZip(q.customerZip)?.territory ?? null,
+    pricing_territory: legacyPricing ? "standard" : territoryForZip(q.customerZip)?.territory ?? null,
     items: q.items,
     total: Math.round(quoteItemsTotal(q.items) * 100) / 100,
   };
@@ -162,7 +165,10 @@ function parseItem(v: unknown): QuoteCartItem | null {
 }
 
 /** Validate an untrusted request body into a QuoteInput. */
-export function parseQuoteInput(body: unknown): { ok: true; quote: QuoteInput } | { ok: false; error: string } {
+export function parseQuoteInput(
+  body: unknown,
+  { legacyPricing = false }: QuotePricingOptions = {},
+): { ok: true; quote: QuoteInput } | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "Invalid quote" };
   const b = body as Record<string, unknown>;
 
@@ -193,7 +199,8 @@ export function parseQuoteInput(body: unknown): { ok: true; quote: QuoteInput } 
   const customerZip = b.customerZip == null || b.customerZip === "" ? null : cleanZip(String(b.customerZip));
   if (b.customerZip && !customerZip) return { ok: false, error: "The ZIP code must be a 5-digit US ZIP" };
   // Retail prices follow the customer's distributor; Michigan and Texas may not get pricing at all.
-  if (calculator === "retail" && territoryForZip(customerZip)?.territory === "blocked")
+  // A quote created before ZIP pricing was already sent at standard prices: editing it is allowed.
+  if (calculator === "retail" && !legacyPricing && territoryForZip(customerZip)?.territory === "blocked")
     return { ok: false, error: "We can't send pricing to Michigan or Texas. Hand this lead to the local dealer without prices." };
 
   return {

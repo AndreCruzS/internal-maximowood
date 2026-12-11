@@ -9,6 +9,7 @@ import {
   type QuoteRow,
 } from "@/server/quotes";
 import { getQuotesAccess, withOwner } from "@/server/quotesAccess";
+import { pricedBeforeZips } from "@/lib/territories";
 
 export const dynamic = "force-dynamic";
 
@@ -50,12 +51,18 @@ export async function PATCH(request: Request, { params }: Ctx) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  const parsed = parseQuoteInput(body);
+  // Quotes created before ZIP pricing keep standard prices (see pricedBeforeZips).
+  const existing = await access.db.from("quotes").select("created_at").eq("id", id).maybeSingle();
+  if (existing.error) return NextResponse.json({ error: existing.error.message }, { status: 502 });
+  if (!existing.data) return notFound();
+  const pricing = { legacyPricing: pricedBeforeZips((existing.data as { created_at: string }).created_at) };
+
+  const parsed = parseQuoteInput(body, pricing);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const { data, error } = await access.db
     .from("quotes")
-    .update(quoteToRow(parsed.quote))
+    .update(quoteToRow(parsed.quote, pricing))
     .eq("id", id)
     .select(`${QUOTE_COLUMNS}, customer_zip, pricing_territory`)
     .maybeSingle();

@@ -89,6 +89,14 @@ describe("quote row mapping", () => {
     expect(parseQuoteInput({ ...body, calculator: "b2b", customerZip: "75201" }).ok).toBe(true);
   });
 
+  it("keeps quotes created before ZIP pricing on standard prices, whatever their ZIP", () => {
+    const legacy = { legacyPricing: true };
+    const r = parseQuoteInput({ ...body, calculator: "retail", customerZip: "90210" }, legacy);
+    if (!r.ok) throw new Error(r.error);
+    expect(quoteToRow(r.quote, legacy)).toMatchObject({ customer_zip: "90210", pricing_territory: "standard" });
+    expect(parseQuoteInput({ ...body, calculator: "retail", customerZip: "48201" }, legacy).ok).toBe(true);
+  });
+
   it("converts PostgREST numeric strings back to numbers", () => {
     const row: QuoteRow = {
       id: "6f1c1f9e-0000-4000-8000-000000000000",

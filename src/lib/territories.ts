@@ -6,7 +6,7 @@
  *
  *   - Hardwoods (CA, AZ, WA, OR, HI, MT): Hardwoods' "US West Price Sheet" (May 2026), Suggested Retail column.
  *     Products not on their sheet get the same margin Hardwoods applies (≈ our distributor price × 1.94,
- *     fixed = random × 1.25, like their sheet). Pre-finish $4.15/LF, texture $1.50/LF.
+ *     fixed = random × 1.25, like their sheet). Pre-finish $2.20/LF, any type ($4.15/LF in Arizona), texture $1.50/LF.
  *   - Russin (New England, NY, NJ, PA, DE, MD, DC, and Virginia up to Charlottesville): our distributor price
  *     with the biggest margins they allow, 25% distributor and 30% dealer (÷ 0.75 ÷ 0.70), which leaves about
  *     5% to negotiate. Fixed = random ÷ 0.75, as on our own list. Pre-finish $2.20/LF, any type.
@@ -14,6 +14,9 @@
  *   - Everywhere else (Capital Lumber in Utah included): our standard list.
  *
  * Square Back profiles are being discontinued: they keep the standard price in every territory (leftover stock).
+ *
+ * Quotes created before ZIP pricing started (up to 11 Dec 2026) were already sent: editing them keeps the
+ * standard pricing and asks for no ZIP.
  */
 
 export type TerritoryId = "standard" | "hardwoods" | "russin" | "blocked";
@@ -35,7 +38,7 @@ export const TERRITORIES: Record<TerritoryId, Territory> = {
   hardwoods: {
     id: "hardwoods",
     name: "Hardwoods territory",
-    note: "Prices follow Hardwoods' US West price sheet (Suggested Retail). Products not on their sheet use the same margin. Pre-finish $4.15/LF, texture $1.50/LF.",
+    note: "Prices follow Hardwoods' US West price sheet (Suggested Retail). Products not on their sheet use the same margin. Pre-finish $2.20/LF ($4.15/LF in Arizona), texture $1.50/LF.",
   },
   russin: {
     id: "russin",
@@ -180,11 +183,24 @@ export function territoryPrice(p: PricedProduct, territory: TerritoryId): Territ
   return { rl, fixed: r2(rl / STANDARD_FIXED_DIVISOR), source: "russin_margin" };
 }
 
-/** Pre-finish color price per LF in a territory (standard: the option's own price). */
-export function preFinishColorPrice(standardPrice: number, territory: TerritoryId): number {
-  if (territory === "hardwoods") return 4.15;
+/**
+ * Pre-finish color price per LF in a territory (standard: the option's own price).
+ * Hardwoods and Russin: $2.20 for any type, except Arizona at Hardwoods' $4.15.
+ */
+export function preFinishColorPrice(standardPrice: number, territory: TerritoryId, state?: string | null): number {
+  if (territory === "hardwoods") return state === "AZ" ? 4.15 : 2.2;
   if (territory === "russin") return 2.2;
   return standardPrice;
+}
+
+/** First moment of ZIP pricing: midnight, 12 Dec 2026, US Eastern. Quotes created before it stay on standard pricing. */
+export const ZIP_PRICING_STARTS_AT = "2026-12-12T05:00:00Z";
+
+/** A quote created before ZIP pricing: it was already sent, so it keeps standard pricing and needs no ZIP. */
+export function pricedBeforeZips(createdAt: string | null | undefined): boolean {
+  if (!createdAt) return false;
+  const t = Date.parse(createdAt);
+  return Number.isFinite(t) && t < Date.parse(ZIP_PRICING_STARTS_AT);
 }
 
 /** Pre-finish texture price per LF in a territory. */

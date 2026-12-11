@@ -40,7 +40,7 @@ import {
   type Product,
 } from "@/lib/products";
 import {
-  SOURCE_LABEL, TERRITORIES, cleanZip, preFinishColorPrice, preFinishTexturePrice, territoryForZip, territoryPrice,
+  SOURCE_LABEL, TERRITORIES, cleanZip, preFinishColorPrice, preFinishTexturePrice, pricedBeforeZips, territoryForZip, territoryPrice,
   type TerritoryId,
 } from "@/lib/territories";
 import { Calculator as CalculatorIcon, Droplet, RotateCcw, Wrench, FileText, ChevronRight, Plus, Trash2, ShoppingCart, Ruler, MapPin, Ban, Handshake } from "lucide-react";
@@ -277,8 +277,6 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
 
   // ── Step 0: customer ZIP → pricing territory ─────────────────────────────────
   const [zipInput, setZipInput] = useState("");
-  const area = useMemo(() => territoryForZip(zipInput), [zipInput]);
-  const territory: TerritoryId | null = area?.territory ?? null;
   // The territory the lines in the quote were priced for (quotes saved before ZIPs were standard).
   const [cartTerritory, setCartTerritory] = useState<TerritoryId | null>(null);
 
@@ -286,8 +284,15 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
   const quote = useSavedQuote(quoteId, q => {
     setCartItems(q.items);
     setZipInput(q.customerZip ?? "");
-    setCartTerritory(q.items.length ? territoryForZip(q.customerZip)?.territory ?? "standard" : null);
+    setCartTerritory(q.items.length ? (pricedBeforeZips(q.createdAt) ? "standard" : territoryForZip(q.customerZip)?.territory ?? "standard") : null);
   });
+  // A quote created before ZIP pricing was already sent: it keeps standard prices and needs no ZIP.
+  const legacyPricing = pricedBeforeZips(quote.savedQuote?.createdAt);
+  const zipArea = useMemo(() => territoryForZip(zipInput), [zipInput]);
+  const area: ReturnType<typeof territoryForZip> = legacyPricing
+    ? { zip: zipArea?.zip ?? "", state: zipArea?.state ?? "", territory: "standard" }
+    : zipArea;
+  const territory: TerritoryId | null = area?.territory ?? null;
 
   // ── Step 8: Promo Discount state (shown when selected product has a promo entry) ──
   const [promoScenario, setPromoScenario] = useState<PromoScenario>("conservador");
@@ -352,7 +357,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
   };
   const currentPrice = priceIn(selectedProduct, lengthType);
   const currentSource = territoryPriceOf(selectedProduct)?.source ?? null;
-  const colorPrice = (standard: number) => preFinishColorPrice(standard, territory ?? "standard");
+  const colorPrice = (standard: number) => preFinishColorPrice(standard, territory ?? "standard", area?.state);
   const texturePrice = preFinishTexturePrice(PRE_FINISH_TEXTURE_PRICE_PER_LF, territory ?? "standard");
 
   /** A new ZIP in another territory reprices everything: the lines already in the quote are cleared (after asking). */
@@ -601,7 +606,14 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
       {/* ── Left: Form ── */}
       <div className="lg:col-span-2 space-y-4">
 
-        <ZipStep zip={zipInput} onChange={handleZipChange} area={area} />
+        {legacyPricing ? (
+          <div className="flex gap-3 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-sm text-[#444]">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#009f67]" />
+            <p><span className="font-bold">Standard pricing.</span> This quote was created before ZIP code pricing and was already sent, so its prices stay on the standard list. No ZIP code needed.</p>
+          </div>
+        ) : (
+          <ZipStep zip={zipInput} onChange={handleZipChange} area={area} />
+        )}
 
         {/* Category Toggle */}
         <div className="flex gap-2 p-1 rounded-xl" style={{ background: "#F3F4F6", border: "1px solid #E5E7EB" }}>
@@ -1408,7 +1420,8 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
           onClose={() => setQuoteOpen(false)}
           items={quoteItems}
           calculator="retail"
-          customerZip={area?.zip ?? cleanZip(zipInput)}
+          customerZip={area?.zip || cleanZip(zipInput)}
+          legacyPricing={legacyPricing}
           savedQuote={quote.savedQuote}
           onSaved={quote.markSaved}
           onItemsChange={setCartItems}
