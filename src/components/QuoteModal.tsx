@@ -21,6 +21,7 @@ import {
   type SavedQuote,
 } from "@/lib/quotes";
 import { Textarea } from "@/components/ui/textarea";
+import { BALLPARK_TERM, TERRITORIES, territoryForZip } from "@/lib/territories";
 import { FileText, Download, Loader2, MapPin, CheckCircle2, AlertTriangle, Package, ChevronDown, ChevronUp, Save, Mail, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
 import QuoteItemRow from "@/components/QuoteItemRow";
@@ -45,6 +46,8 @@ type Props = {
   onSaved?: (quote: SavedQuote) => void;
   /** Lets the quote lines be edited (quantity, price, add-ons) or removed. */
   onItemsChange?: (items: QuoteCartItem[]) => void;
+  /** Retail: the customer's ZIP from the calculator, which set the prices. */
+  customerZip?: string | null;
 };
 
 /** Lead time choices in the quote dialog. */
@@ -149,7 +152,8 @@ type SaveMode = "save" | "download" | QuoteAction;
 // ── Main Modal ────────────────────────────────────────────────────────────────
 // Parents remount this with `key` when a different saved quote is opened, so
 // the fields initialise from `savedQuote` once.
-export default function QuoteModal({ open, onClose, items, calculator, savedQuote, onSaved, onItemsChange }: Props) {
+export default function QuoteModal({ open, onClose, items, calculator, savedQuote, onSaved, onItemsChange, customerZip = null }: Props) {
+  const area = calculator === "retail" ? territoryForZip(customerZip) : null;
   const queryClient = useQueryClient();
 
   const [companyName, setCompanyName] = useState(savedQuote?.company ?? "");
@@ -211,6 +215,7 @@ export default function QuoteModal({ open, onClose, items, calculator, savedQuot
     tax: tax ? parseFloat(tax) : null,
     shipping: shipping ? parseFloat(shipping) : null,
     leadTimeWeeks: leadTime ? parseInt(leadTime, 10) : null,
+    customerZip: calculator === "retail" ? customerZip : null,
     items,
   });
 
@@ -450,6 +455,13 @@ export default function QuoteModal({ open, onClose, items, calculator, savedQuot
               <p className="text-xs text-[#888]">The quote is saved under this name — reopen it from My Quotes to make changes.</p>
             )}
           </div>
+
+          {area && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <p className="font-bold">ZIP {area.zip} ({area.state}) · {TERRITORIES[area.territory].name}</p>
+              <p className="mt-0.5">The PDF says: “{BALLPARK_TERM}”</p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label>Address</Label>

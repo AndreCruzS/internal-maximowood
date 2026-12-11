@@ -73,6 +73,22 @@ describe("quote row mapping", () => {
     for (const bad of [0, 2.5, 53, "x"]) expect(parseQuoteInput({ ...body, leadTimeWeeks: bad }).ok).toBe(false);
   });
 
+  it("keeps the customer's ZIP and works out the territory on the server", () => {
+    const r = parseQuoteInput({ ...body, customerZip: "90210-1234", calculator: "retail" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.quote.customerZip).toBe("90210");
+    expect(quoteToRow(r.quote)).toMatchObject({ customer_zip: "90210", pricing_territory: "hardwoods" });
+    const none = parseQuoteInput(body);
+    expect(none.ok && quoteToRow(none.quote)).toMatchObject({ customer_zip: null, pricing_territory: null });
+    expect(parseQuoteInput({ ...body, customerZip: "abc" }).ok).toBe(false);
+  });
+
+  it("refuses retail quotes for Michigan and Texas, not B2B ones", () => {
+    expect(parseQuoteInput({ ...body, calculator: "retail", customerZip: "48201" }).ok).toBe(false);
+    expect(parseQuoteInput({ ...body, calculator: "retail", customerZip: "75201" }).ok).toBe(false);
+    expect(parseQuoteInput({ ...body, calculator: "b2b", customerZip: "75201" }).ok).toBe(true);
+  });
+
   it("converts PostgREST numeric strings back to numbers", () => {
     const row: QuoteRow = {
       id: "6f1c1f9e-0000-4000-8000-000000000000",

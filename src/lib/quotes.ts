@@ -1,5 +1,6 @@
 import type { QuoteCartItem } from "@/components/QuoteModal";
 import type { QuoteData } from "@/lib/generateQuotePDF";
+import type { TerritoryId } from "@/lib/territories";
 
 export type QuoteCalculator = "retail" | "b2b";
 
@@ -21,6 +22,9 @@ export type SavedQuote = {
   shipping: number | null;
   /** Weeks until the order ships, printed in the PDF terms. */
   leadTimeWeeks: number | null;
+  /** Retail: the customer's ZIP, which set the pricing territory (migration 0062). Null on older quotes. */
+  customerZip?: string | null;
+  pricingTerritory?: TerritoryId | null;
   items: QuoteCartItem[];
   total: number;
   createdAt: string;
@@ -52,6 +56,8 @@ export type QuoteInput = {
   tax: number | null;
   shipping: number | null;
   leadTimeWeeks: number | null;
+  /** Retail quotes: the customer's ZIP. The server works out the territory from it. */
+  customerZip?: string | null;
   items: QuoteCartItem[];
 };
 
@@ -83,6 +89,8 @@ export function toQuoteData(q: QuoteInput, date = new Date()): QuoteData {
     shipping: q.shipping ?? undefined,
     leadTimeWeeks: q.leadTimeWeeks ?? undefined,
     notes: q.notes.trim(),
+    // Maximo doesn't sell to end customers: retail prices are a ballpark, and the quote says so.
+    ballpark: q.calculator === "retail",
     items: q.items.map(item => ({
       species: item.species,
       profile: item.profile,

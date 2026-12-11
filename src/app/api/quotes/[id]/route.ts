@@ -57,7 +57,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     .from("quotes")
     .update(quoteToRow(parsed.quote))
     .eq("id", id)
-    .select(QUOTE_COLUMNS)
+    .select(`${QUOTE_COLUMNS}, customer_zip, pricing_territory`)
     .maybeSingle();
 
   if (isDuplicateProjectName(error)) {

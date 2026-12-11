@@ -1,5 +1,6 @@
 import type { QuoteCartItem } from "@/components/QuoteModal";
 import { quoteItemsTotal, type QuoteInput, type SavedQuote } from "@/lib/quotes";
+import { TERRITORIES, cleanZip, territoryForZip, type TerritoryId } from "@/lib/territories";
 
 export const MAX_QUOTE_ITEMS = 200;
 
@@ -27,13 +28,15 @@ export type QuoteRow = {
   last_sent_to?: string | null;
   last_send_action?: string | null;
   customer_approved_at?: string | null;
+  customer_zip?: string | null;
+  pricing_territory?: string | null;
 };
 
 export const QUOTE_COLUMNS =
   "id, user_id, project_name, calculator, company, contact, address, prepared_by, notes, tax, shipping, lead_time_weeks, items, total, created_at, updated_at";
 
-/** QUOTE_COLUMNS plus the HubSpot columns (0026) and the approval stamp (0032). Use with selectQuotes, which falls back without them. */
-export const QUOTE_COLUMNS_WITH_HUBSPOT = `${QUOTE_COLUMNS}, hubspot_contact_id, hubspot_company_id, hubspot_deal_id, last_sent_at, last_sent_to, last_send_action, customer_approved_at`;
+/** QUOTE_COLUMNS plus the HubSpot columns (0026), the approval stamp (0032) and the customer ZIP (0062). Use with selectQuotes, which falls back without them. */
+export const QUOTE_COLUMNS_WITH_HUBSPOT = `${QUOTE_COLUMNS}, hubspot_contact_id, hubspot_company_id, hubspot_deal_id, last_sent_at, last_sent_to, last_send_action, customer_approved_at, customer_zip, pricing_territory`;
 
 type Result<T> = { data: T | null; error: { code?: string; message: string } | null };
 /** Selects with the HubSpot columns; before migration 0026 (Postgres 42703) retries without them. */
@@ -60,6 +63,8 @@ export function rowToQuote(row: QuoteRow): SavedQuote {
     tax: num(row.tax),
     shipping: num(row.shipping),
     leadTimeWeeks: num(row.lead_time_weeks),
+    customerZip: row.customer_zip ?? null,
+    pricingTerritory: row.pricing_territory && row.pricing_territory in TERRITORIES ? (row.pricing_territory as TerritoryId) : null,
     items: Array.isArray(row.items) ? (row.items as QuoteCartItem[]) : [],
     total: num(row.total) ?? 0,
     createdAt: row.created_at,
@@ -91,6 +96,8 @@ export function quoteToRow(q: QuoteInput) {
     tax: q.tax,
     shipping: q.shipping,
     lead_time_weeks: q.leadTimeWeeks,
+    customer_zip: q.customerZip ?? null,
+    pricing_territory: territoryForZip(q.customerZip)?.territory ?? null,
     items: q.items,
     total: Math.round(quoteItemsTotal(q.items) * 100) / 100,
   };
@@ -182,11 +189,18 @@ export function parseQuoteInput(body: unknown): { ok: true; quote: QuoteInput } 
   const leadTimeWeeks = optionalWeeks(b.leadTimeWeeks);
   if (leadTimeWeeks === undefined) return { ok: false, error: `Lead time must be 1 to ${MAX_LEAD_TIME_WEEKS} weeks` };
 
+  const calculator = b.calculator === "b2b" ? "b2b" : "retail";
+  const customerZip = b.customerZip == null || b.customerZip === "" ? null : cleanZip(String(b.customerZip));
+  if (b.customerZip && !customerZip) return { ok: false, error: "The ZIP code must be a 5-digit US ZIP" };
+  // Retail prices follow the customer's distributor; Michigan and Texas may not get pricing at all.
+  if (calculator === "retail" && territoryForZip(customerZip)?.territory === "blocked")
+    return { ok: false, error: "We can't send pricing to Michigan or Texas. Hand this lead to the local dealer without prices." };
+
   return {
     ok: true,
     quote: {
       projectName,
-      calculator: b.calculator === "b2b" ? "b2b" : "retail",
+      calculator,
       company: str(b.company, 300),
       contact: str(b.contact, 300),
       address: str(b.address, 500),
@@ -195,6 +209,7 @@ export function parseQuoteInput(body: unknown): { ok: true; quote: QuoteInput } 
       tax,
       shipping,
       leadTimeWeeks,
+      customerZip,
       items,
     },
   };
