@@ -16,6 +16,8 @@ export interface Product {
   priceRL: number;
   /** Price End Customer — Fixed Lengths */
   priceFixed: number;
+  /** Price Distributor — Random Lengths: the base every territory margin starts from (src/lib/territories.ts). */
+  priceDist?: number | null;
 }
 
 export type LengthType = "RL" | "Fixed";
@@ -397,10 +399,14 @@ export function productsFromPricing(rows: PricingRow[]): Product[] {
       exposedFace: sheetFace(r.exposedFace) || known?.exposedFace || defaultExposedFace(nominalSize),
       priceRL,
       priceFixed,
+      priceDist: base,
     });
   }
   return out;
 }
+
+/** The built-in lists (used before the sheet loads) have no distributor price: undo the standard chain (÷0.77 ÷0.60). */
+export const withDistPrice = (p: Product): Product => (p.priceDist != null ? p : { ...p, priceDist: p.priceRL ? r2(p.priceRL * 0.77 * 0.6) : null });
 
 // Legacy compat
 export const PRODUCTS = { thermo: THERMO_PRODUCTS, accoya: [], hardwood: HARDWOOD_PRODUCTS };

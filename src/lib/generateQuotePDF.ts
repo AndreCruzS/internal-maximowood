@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { LOGO_GLOBALLBM_URL, LOGO_MAXIMO_DARK_URL, QR_WARRANTY_URL, fetchAsBase64 } from "./pdfAssets";
+import { BALLPARK_TERM } from "@/lib/territories";
 
 /**
  * Quote PDF, laid out like the Maximo quote template (maximo-thermo-quote.html):
@@ -45,6 +46,8 @@ export type QuoteData = {
   grandTotal?: number;
   /** Company the quote is issued as (B2B sells as Maximo Wood or as Global LBM). Default Maximo. */
   brand?: QuoteBrand;
+  /** Retail quotes: prices are a ballpark set by the dealer; printed first in the terms. */
+  ballpark?: boolean;
 };
 
 export type QuoteBrand = "maximo" | "globallbm";
@@ -390,6 +393,7 @@ async function buildQuotePDF(data: QuoteData): Promise<{ doc: jsPDF; filename: s
 
   // ── Terms + warranty QR ─────────────────────────────────────────────────────
   const terms = [
+    ...(data.ballpark ? [BALLPARK_TERM] : []),
     `Valid for ${QUOTE_VALID_DAYS} days from the date of issue. Prices may change after expiration.`,
     ...(data.leadTimeWeeks ? [`Lead Time: Up to ${data.leadTimeWeeks} ${data.leadTimeWeeks === 1 ? "week" : "weeks"}.`] : []),
     "Shipping not included unless requested.",

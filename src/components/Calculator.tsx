@@ -29,6 +29,7 @@ import {
   ALL_PRODUCTS,
   productsFromPricing,
   categoryOf,
+  withDistPrice,
   PROMO_PRODUCTS,
   type LengthType,
   type CoatingId,
@@ -36,8 +37,13 @@ import {
   type WasteId,
   type AddOnConfig,
   type PromoScenario,
+  type Product,
 } from "@/lib/products";
-import { Calculator as CalculatorIcon, Droplet, RotateCcw, Wrench, FileText, ChevronRight, Plus, Trash2, ShoppingCart, Ruler } from "lucide-react";
+import {
+  SOURCE_LABEL, TERRITORIES, cleanZip, preFinishColorPrice, preFinishTexturePrice, territoryForZip, territoryPrice,
+  type TerritoryId,
+} from "@/lib/territories";
+import { Calculator as CalculatorIcon, Droplet, RotateCcw, Wrench, FileText, ChevronRight, Plus, Trash2, ShoppingCart, Ruler, MapPin, Ban, Handshake } from "lucide-react";
 import QuoteModal, { type QuoteCartItem } from "@/components/QuoteModal";
 import { distributePieces, type PieceLengthResult } from "@/lib/pieceLengths";
 import { isMetricLength, lengthLabel, realFt } from "@/lib/realLengths";
@@ -161,6 +167,53 @@ function MetricCard({
 
 type ProductCategory = "thermo" | "hardwood" | "accoya";
 
+// ── Step 0: the customer's ZIP picks the pricing territory ──────────────────────
+function ZipStep({ zip, onChange, area }: {
+  zip: string;
+  onChange: (zip: string) => void;
+  area: ReturnType<typeof territoryForZip>;
+}) {
+  const t = area ? TERRITORIES[area.territory] : null;
+  const unknown = !area && zip.replace(/\D/g, "").length >= 5;
+  const tone =
+    area?.territory === "blocked" ? "border-red-200 bg-red-50 text-red-800"
+    : area?.territory === "russin" ? "border-amber-200 bg-amber-50 text-amber-900"
+    : "border-[#009f67]/30 bg-[#009f67]/10 text-[#00704a]";
+  const Icon = area?.territory === "blocked" ? Ban : area?.territory === "russin" ? Handshake : MapPin;
+  return (
+    <StepCard step={0} title="Customer ZIP code" icon={<MapPin className="w-4 h-4" />}>
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="customer-zip" className="text-xs font-semibold uppercase tracking-wider text-[#888]">ZIP code</Label>
+          <Input
+            id="customer-zip"
+            value={zip}
+            onChange={e => onChange(e.target.value)}
+            inputMode="numeric"
+            autoComplete="postal-code"
+            maxLength={10}
+            placeholder="e.g. 90210"
+            className="h-11 max-w-[12rem] border-[#E5E7EB] focus-visible:ring-[#009f67]"
+          />
+          <p className="text-xs text-[#888]">Prices follow the local distributor, so enter the ZIP before choosing products.</p>
+        </div>
+        {unknown && (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">We don&apos;t recognize this ZIP code. Use a 5-digit US ZIP.</p>
+        )}
+        {area && t && (
+          <div className={`flex gap-3 rounded-lg border px-3 py-2.5 text-sm ${tone}`}>
+            <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-bold">{area.state} · {t.name}</p>
+              <p className={area.territory === "russin" ? "font-semibold" : ""}>{t.note}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </StepCard>
+  );
+}
+
 export default function Calculator({ quoteId = null }: { quoteId?: string | null }) {
   // Category toggle
   const [category, setCategory] = useState<ProductCategory>("thermo");
@@ -222,8 +275,19 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
   // ── Quote cart ───────────────────────────────────────────────────────────────
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
+  // ── Step 0: customer ZIP → pricing territory ─────────────────────────────────
+  const [zipInput, setZipInput] = useState("");
+  const area = useMemo(() => territoryForZip(zipInput), [zipInput]);
+  const territory: TerritoryId | null = area?.territory ?? null;
+  // The territory the lines in the quote were priced for (quotes saved before ZIPs were standard).
+  const [cartTerritory, setCartTerritory] = useState<TerritoryId | null>(null);
+
   // Saved quote being edited (opened from Profile via ?quote=<id>)
-  const quote = useSavedQuote(quoteId, q => setCartItems(q.items));
+  const quote = useSavedQuote(quoteId, q => {
+    setCartItems(q.items);
+    setZipInput(q.customerZip ?? "");
+    setCartTerritory(q.items.length ? territoryForZip(q.customerZip)?.territory ?? "standard" : null);
+  });
 
   // ── Step 8: Promo Discount state (shown when selected product has a promo entry) ──
   const [promoScenario, setPromoScenario] = useState<PromoScenario>("conservador");
@@ -238,8 +302,15 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
   const { data: pricingRows } = usePricing();
   const products = useMemo(() => {
     const live = pricingRows ? productsFromPricing(pricingRows) : [];
-    return live.length ? live : ALL_PRODUCTS.map(p => ({ ...p, category: categoryOf(p) }));
+    return live.length ? live : ALL_PRODUCTS.map(p => withDistPrice({ ...p, category: categoryOf(p) }));
   }, [pricingRows]);
+
+  /** The end-customer price for the customer's territory; null without a ZIP, or where we may not price. */
+  const territoryPriceOf = (p: Product | undefined) => (p && territory ? territoryPrice(p, territory) : null);
+  const priceIn = (p: Product | undefined, lt: LengthType) => {
+    const tp = territoryPriceOf(p);
+    return tp ? (lt === "RL" ? tp.rl : tp.fixed) : null;
+  };
 
   // Derived lists
   const speciesList = useMemo(() => getSpeciesByCategory(category, products), [category, products]);
@@ -256,6 +327,8 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
   // We match by checking if the promo species ends with the selected species (case-insensitive)
   // and profile/size match exactly (case-insensitive)
   const promoMatch = useMemo(() => {
+    // Clearance prices come from the standard chain: only for standard-territory quotes.
+    if (territory !== "standard") return null;
     if (!selectedSpecies || !selectedProfile || !selectedSize) return null;
     const speciesUpper = selectedSpecies.toUpperCase();
     const profileUpper = selectedProfile.toUpperCase();
@@ -265,7 +338,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
       p.profile.toUpperCase() === profileUpper &&
       p.nominalSize.toUpperCase().replace(/\s/g, "") === sizeUpper.replace(/\s/g, "")
     ) ?? null;
-  }, [selectedSpecies, selectedProfile, selectedSize]);
+  }, [selectedSpecies, selectedProfile, selectedSize, territory]);
 
   // Reset species/size/profile when category changes
   const handleCategoryChange = (cat: ProductCategory) => {
@@ -277,10 +350,30 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
     setError("");
     resetCustomPrice();
   };
-  const currentPrice = useMemo(
-    () => (selectedProduct ? getPrice(selectedProduct, lengthType) : null),
-    [selectedProduct, lengthType]
-  );
+  const currentPrice = priceIn(selectedProduct, lengthType);
+  const currentSource = territoryPriceOf(selectedProduct)?.source ?? null;
+  const colorPrice = (standard: number) => preFinishColorPrice(standard, territory ?? "standard");
+  const texturePrice = preFinishTexturePrice(PRE_FINISH_TEXTURE_PRICE_PER_LF, territory ?? "standard");
+
+  /** A new ZIP in another territory reprices everything: the lines already in the quote are cleared (after asking). */
+  const handleZipChange = (value: string) => {
+    const next = territoryForZip(value)?.territory ?? null;
+    if (next && cartItems.length > 0 && cartTerritory && next !== cartTerritory) {
+      if (!window.confirm(`This ZIP is in another pricing territory (${TERRITORIES[next].name}). The ${cartItems.length} product(s) already in this quote were priced for ${TERRITORIES[cartTerritory].name} and will be removed. Continue?`)) return;
+      setCartItems([]);
+      setCartTerritory(null);
+    }
+    setZipInput(value);
+    setResults(null);
+    setUsePromoPrice(false);
+    resetCustomPrice();
+  };
+
+  const openQuote = () => {
+    if (!area) { setError("Enter the customer's ZIP code (step 0) before generating the quote."); return; }
+    if (area.territory === "blocked") { setError(TERRITORIES.blocked.note); return; }
+    setQuoteOpen(true);
+  };
 
   // Reset cascades
   const handleSpeciesChange = (v: string) => { setSelectedSpecies(v); setSelectedSize(""); setSelectedProfile(""); setResults(null); resetCustomPrice(); };
@@ -289,6 +382,8 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
 
   const handleCalculate = () => {
     setError("");
+    if (!area) { setError("Enter the customer's ZIP code first (step 0): prices depend on the territory."); return; }
+    if (area.territory === "blocked") { setError(TERRITORIES.blocked.note); return; }
     if (!selectedProduct) { setError("Please select species, size and profile."); return; }
     if (inputMode === "boards") {
       const bc = parseFloat(boardCount);
@@ -302,7 +397,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
     if (includePreFinishTexture && !preFinishTextureName) { setError("Please choose the pre-finished texture."); return; }
 
     const exposedIn = parseExposedFaceInches(selectedProduct.exposedFace);
-    const pricePerLF = getPrice(selectedProduct, lengthType);
+    const pricePerLF = priceIn(selectedProduct, lengthType) ?? 0;
 
     let rawLF: number, rawSqft: number;
     if (inputMode === "boards") {
@@ -327,22 +422,22 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
 
     // Calculate add-on costs
     const preFinishOpt = PRE_FINISH_COLOR_OPTIONS.find((o) => o.id === preFinishColorType);
-    const preFinishPrice = preFinishOpt?.pricePerLF ?? 2.20;
+    const preFinishPrice = colorPrice(preFinishOpt?.pricePerLF ?? 2.20);
 
     let addOnCost = 0;
     if (includeMilling) addOnCost += wastedLF * MILLING_PRICE_PER_LF;
     if (includePreFinishColor) addOnCost += wastedLF * preFinishPrice;
-    if (includePreFinishTexture) addOnCost += wastedLF * PRE_FINISH_TEXTURE_PRICE_PER_LF;
+    if (includePreFinishTexture) addOnCost += wastedLF * texturePrice;
 
     const addOnBreakdown: { label: string; amount: number }[] = [];
     if (includeMilling) {
       addOnBreakdown.push({ label: `Milling ($${MILLING_PRICE_PER_LF.toFixed(2)}/LF)`, amount: wastedLF * MILLING_PRICE_PER_LF });
     }
     if (includePreFinishColor && preFinishOpt) {
-      addOnBreakdown.push({ label: `Pre-Finish Color: ${preFinishColorName} · ${preFinishOpt.label} ($${preFinishOpt.pricePerLF.toFixed(2)}/LF)`, amount: wastedLF * preFinishOpt.pricePerLF });
+      addOnBreakdown.push({ label: `Pre-Finish Color: ${preFinishColorName} · ${preFinishOpt.label} ($${preFinishPrice.toFixed(2)}/LF)`, amount: wastedLF * preFinishPrice });
     }
     if (includePreFinishTexture) {
-      addOnBreakdown.push({ label: `Pre-Finish Texture: ${preFinishTextureName} ($${PRE_FINISH_TEXTURE_PRICE_PER_LF.toFixed(2)}/LF)`, amount: wastedLF * PRE_FINISH_TEXTURE_PRICE_PER_LF });
+      addOnBreakdown.push({ label: `Pre-Finish Texture: ${preFinishTextureName} ($${texturePrice.toFixed(2)}/LF)`, amount: wastedLF * texturePrice });
     }
 
     const totalCost = materialCost + addOnCost;
@@ -425,6 +520,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
       wastePercent: results.wastePercent,
     };
     setCartItems(prev => [...prev, newItem]);
+    setCartTerritory(territory);
     // Reset form for next item
     handleResetForm();
   };
@@ -464,6 +560,8 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
   const handleReset = () => {
     handleResetForm();
     setCartItems([]);
+    setCartTerritory(null);
+    setZipInput("");
     quote.detach();
   };
 
@@ -495,13 +593,15 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
         wastePercent: results!.wastePercent,
       }] : []);
 
-  const canOpenQuote = quoteItems.length > 0;
+  const canOpenQuote = quoteItems.length > 0 && !!area && area.territory !== "blocked";
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
       {/* ── Left: Form ── */}
       <div className="lg:col-span-2 space-y-4">
+
+        <ZipStep zip={zipInput} onChange={handleZipChange} area={area} />
 
         {/* Category Toggle */}
         <div className="flex gap-2 p-1 rounded-xl" style={{ background: "#F3F4F6", border: "1px solid #E5E7EB" }}>
@@ -588,7 +688,10 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
                 className="flex items-center justify-between px-4 py-3 rounded-lg"
                 style={{ background: `${GOLD}15`, border: `1px solid ${GOLD}30` }}
               >
-                <span className="text-sm font-semibold text-[#555]">Base price</span>
+                <span className="text-sm font-semibold text-[#555]">
+                  Base price
+                  {currentSource && territory !== "standard" && <span className="block text-xs font-normal text-[#888]">{SOURCE_LABEL[currentSource]}</span>}
+                </span>
                 <span className="text-lg font-black" style={{ color: GOLD }}>${currentPrice.toFixed(2)}/LF</span>
               </div>
             )}
@@ -823,7 +926,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
             >
               <div>
                 <p className="font-semibold text-sm text-[#1A1A1A]">Pre-Finished — Color</p>
-                <p className="text-xs text-[#888]">Price varies by type</p>
+                <p className="text-xs text-[#888]">{territory === "hardwoods" || territory === "russin" ? `+$${colorPrice(0).toFixed(2)}/LF, any type` : "Price varies by type"}</p>
               </div>
               <Switch
                 id="prefinish-color-toggle"
@@ -850,7 +953,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
                       active={preFinishColorType === opt.id}
                       onClick={() => setPreFinishColorType(opt.id)}
                     >
-                      {opt.label} (${opt.pricePerLF.toFixed(2)}/LF)
+                      {opt.label} (${colorPrice(opt.pricePerLF).toFixed(2)}/LF)
                     </ToggleBtn>
                   ))}
                 </div>
@@ -861,7 +964,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
             <div className="flex items-center justify-between p-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB]">
               <div>
                 <p className="font-semibold text-sm text-[#1A1A1A]">Pre-Finished — Texture</p>
-                <p className="text-xs text-[#888]">+${PRE_FINISH_TEXTURE_PRICE_PER_LF.toFixed(2)}/LF</p>
+                <p className="text-xs text-[#888]">+${texturePrice.toFixed(2)}/LF</p>
               </div>
               <Switch
                 id="prefinish-texture-toggle"
@@ -926,7 +1029,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
         <div className="flex gap-3">
           <button
             onClick={handleCalculate}
-            disabled={!selectedProduct || (inputMode === "boards" ? (!boardCount || !boardLengthFt) : !quantity)}
+            disabled={!area || area.territory === "blocked" || !selectedProduct || (inputMode === "boards" ? (!boardCount || !boardLengthFt) : !quantity)}
             className="flex-1 h-12 rounded-xl font-black text-sm uppercase tracking-widest text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-md hover:shadow-lg active:scale-[0.98]"
             style={{ background: GOLD }}
           >
@@ -1049,7 +1152,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
                 </span>
               </div>
               <button
-                onClick={() => setQuoteOpen(true)}
+                onClick={openQuote}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black text-white transition-all hover:opacity-90"
                 style={{ background: GOLD }}
               >
@@ -1115,7 +1218,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
                 </button>
                 {/* Generate quote (single item or open modal) */}
                 <button
-                  onClick={() => setQuoteOpen(true)}
+                  onClick={openQuote}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white transition-all hover:shadow-md"
                   style={{ background: GOLD }}
                 >
@@ -1305,6 +1408,7 @@ export default function Calculator({ quoteId = null }: { quoteId?: string | null
           onClose={() => setQuoteOpen(false)}
           items={quoteItems}
           calculator="retail"
+          customerZip={area?.zip ?? cleanZip(zipInput)}
           savedQuote={quote.savedQuote}
           onSaved={quote.markSaved}
           onItemsChange={setCartItems}

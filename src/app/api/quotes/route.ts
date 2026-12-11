@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   const { data, error } = await db
     .from("quotes")
     .insert({ ...quoteToRow(parsed.quote), user_id: user.id })
-    .select(QUOTE_COLUMNS)
+    .select(`${QUOTE_COLUMNS}, customer_zip, pricing_territory`)
     .single();
 
   if (isDuplicateProjectName(error)) {
