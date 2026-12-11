@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BadgeCheck, CalendarDays, ClipboardCheck, ChevronDown, FolderOpen, Globe, GraduationCap, Home, LifeBuoy, ListChecks, LogOut, Menu, Newspaper,
+  BadgeCheck, CalendarDays, ClipboardCheck, ChevronDown, FolderOpen, Globe, GraduationCap, Home, LifeBuoy, ListChecks, LogOut, Menu, MessageSquareWarning, Newspaper,
   ShieldCheck, Sparkles, UserCircle, Users, X,
 } from "lucide-react";
 import { askMaiaEnabled } from "@/lib/askMaia";
@@ -155,6 +155,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <NavItem href="/profile#assigned" icon={<ClipboardCheck className="h-4 w-4" />} label={t.nav.assignedToMe} active={false} onNavigate={close} />
       {nav("/resources", FolderOpen, t.nav.resources)}
       {nav("/help", LifeBuoy, t.nav.help)}
+      <NavItem
+        href={pathname.startsWith("/feedback") ? "/feedback" : `/feedback/new?from=${encodeURIComponent(pathname)}`}
+        icon={<MessageSquareWarning className="h-4 w-4" />}
+        label={t.nav.feedback}
+        active={pathname === "/feedback" || pathname.startsWith("/feedback/")}
+        onNavigate={close}
+      />
       {askMaiaEnabled() && nav("/ask-maia", Sparkles, t.askMaia.nav)}
       {nav("/onboarding", ListChecks, t.nav.onboarding)}
       {session.isAdmin && (
